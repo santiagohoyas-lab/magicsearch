@@ -243,6 +243,10 @@ async def diag():
     return {
         'version': 'v3-pw',
         'chromium': glob.glob(os.path.join(cache, 'chromium*')),
+        'chrome_files': [os.path.join(r, f) for r, _, fs in os.walk(cache)
+                         for f in fs if f in ('chrome', 'chrome-headless-shell')][:10],
+        'dirs': [os.path.join(r, d) for r, ds, _ in os.walk(os.path.join(cache, 'chromium-1260'))
+                 for d in ds][:10],
         'install_intentado': getattr(scraper, '_PW_INSTALL_INTENTADO', None),
         'install_log': log,
     }
