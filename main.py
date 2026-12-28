@@ -241,7 +241,7 @@ async def diag():
         except Exception:
             pass
     return {
-        'version': 'v2-pw-diag',
+        'version': 'v3-pw',
         'chromium': glob.glob(os.path.join(cache, 'chromium*')),
         'install_intentado': getattr(scraper, '_PW_INSTALL_INTENTADO', None),
         'install_log': log,
@@ -256,7 +256,9 @@ def diag_pw():
         from playwright.sync_api import sync_playwright
         with sync_playwright() as pw:
             t0 = _t.monotonic()
-            browser = pw.chromium.launch(headless=True, timeout=12000)
+            browser = pw.chromium.launch(headless=True, channel='chromium',
+                                         args=['--no-sandbox', '--disable-dev-shm-usage'],
+                                         timeout=12000)
             out['launch'] = round(_t.monotonic() - t0, 2)
             page = browser.new_page()
             t0 = _t.monotonic()
@@ -273,7 +275,7 @@ def diag_pw():
 
 @app.get('/health')
 async def health():
-    return {'ok': True, 'version': 'v2-pw'}
+    return {'ok': True, 'version': 'v3-pw'}
 
 
 def _filtrar_y_preparar(productos, prefs, gbp_rate):

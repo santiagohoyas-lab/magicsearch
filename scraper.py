@@ -2789,7 +2789,18 @@ class _TMPlaywrightWorker:
     def _ensure_browser(self, p):
         if getattr(self, '_browser', None) is None or not self._browser.is_connected():
             self._context = None
-            self._browser = p.chromium.launch(headless=self.headless, args=self.args)
+            launch_args = list(self.args)
+            if self.headless:
+                # El binario completo de Chromium ya está instalado por
+                # `playwright install chromium`; el headless_shell a veces no.
+                for a in ('--no-sandbox', '--disable-dev-shm-usage'):
+                    if a not in launch_args:
+                        launch_args.append(a)
+            self._browser = p.chromium.launch(
+                headless=self.headless,
+                args=launch_args,
+                channel='chromium' if self.headless else None,
+            )
             self._context = self._browser.new_context(
                 locale=self.locale,
                 viewport={'width': 1366, 'height': 768},
@@ -2888,14 +2899,27 @@ _PW_INSTALL_INTENTADO = False
 _PW_STARTUP_LANZADO = False
 
 
+def _precalentar_chromium():
+    """Deja Chromium abierto en segundo plano para que la primera búsqueda no espere."""
+    try:
+        _tm_get_pw_worker()
+    except Exception:
+        pass
+
+
 def iniciar_instalacion_chromium():
-    """Lanza en segundo plano la instalación de Chromium si falta."""
+    """Lanza en segundo plano la instalación y el arranque de Chromium si falta."""
     global _PW_STARTUP_LANZADO
     if _PW_STARTUP_LANZADO:
         return
     _PW_STARTUP_LANZADO = True
     import threading
-    threading.Thread(target=_auto_instalar_chromium, name='pw-install', daemon=True).start()
+
+    def _tarea():
+        _auto_instalar_chromium()
+        _precalentar_chromium()
+
+    threading.Thread(target=_tarea, name='pw-install', daemon=True).start()
 
 
 def _auto_instalar_chromium():
@@ -2914,7 +2938,7 @@ def _auto_instalar_chromium():
     with open(log_path, 'w', encoding='utf-8') as log:
         for cmd in cmds:
             try:
-                r = subprocess.run(cmd, stdout=log, stderr=subprocess.STDOUT, timeout=240)
+                r = subprocess.run(cmd, stdout=log, stderr=subprocess.STDOUT, timeout=540)
                 if r.returncode == 0:
                     return True
             except Exception as e:
@@ -3150,8 +3174,7 @@ def _buscar_en_sitio_magilandia(query):
         # Si bloquea al servidor (403/429), intentar con navegador real
         if isinstance(e, urllib.error.HTTPError) and e.code in (403, 429, 503):
             try:
-                html = _tm_pw_fetch_html(url, wait_ms=1200,
-                                         timeout=int(timeout_tienda('Magilandia') * 1000))
+                html = _tm_pw_fetch_html(url, wait_ms=800, timeout=10000)
                 last_err = None
             except Exception as e2:
                 last_err = e2
@@ -4943,7 +4966,8 @@ def buscar_en_tienda(nombre, query):
             if isinstance(res, list):
                 # Fallback genérico: si no hay resultados, probar sinónimos/frases
                 # (las tiendas UK ya lo hacen internamente).
-                if not res and nombre not in {'Alakazam', 'International Magic', 'Vanishing Inc.'}:
+                if not res and nombre not in {'Alakazam', 'International Magic', 'Vanishing Inc.',
+                                              'TiendaMagia', 'Magilandia'}:
                     for alt in _variantes_sinonimo_termino(_normalizar(query))[:2]:
                         try:
                             res_alt = fn(alt)
