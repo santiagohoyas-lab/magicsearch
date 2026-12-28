@@ -54,6 +54,7 @@ _estado = {
     'limite_por_tienda': {},
     'orden_tiendas': [],
 }
+_progreso = {'total': 0, 'completadas': 0, 'quedan': 0, 'ultima': '', 'activo': False, 'query': ''}
 
 
 def _load_json(path, default):
@@ -222,6 +223,11 @@ async def home(request: Request):
     return templates.TemplateResponse(request, 'index.html', _context(request, prefs=prefs, query=''))
 
 
+@app.get('/progreso')
+async def progreso():
+    return JSONResponse(_progreso)
+
+
 @app.get('/health')
 async def health():
     return {'ok': True}
@@ -355,6 +361,11 @@ async def buscar(request: Request,
                     continue
             pendientes.append((nombre, _fn))
 
+        _progreso.update({
+            'total': len(pendientes), 'completadas': 0,
+            'quedan': len(pendientes), 'ultima': '', 'activo': bool(pendientes),
+            'query': query,
+        })
         if pendientes:
             max_workers = min(8, max(1, len(pendientes)))
             deadline = 15 if rapida else 28
@@ -383,6 +394,9 @@ async def buscar(request: Request,
                         else:
                             resumen.append({'tienda': nombre, 'n': 0, 'mostrados': 0, 'estado': 'error',
                                             'msg': str(res), 'segundos': info_tienda.get('segundos'), 'intentos': info_tienda.get('intentos')})
+                        _progreso['completadas'] += 1
+                        _progreso['quedan'] = max(0, _progreso['total'] - _progreso['completadas'])
+                        _progreso['ultima'] = nombre
                 except TimeoutError:
                     pass
                 # tiendas que no respondieron a tiempo
@@ -393,6 +407,9 @@ async def buscar(request: Request,
                     fut.cancel()
                     resumen.append({'tienda': nombre, 'n': 0, 'mostrados': 0, 'estado': 'error',
                                     'msg': f'Tardó demasiado (>{deadline}s). Prueba modo rápido o busca solo esta tienda.'})
+                    _progreso['completadas'] += 1
+                _progreso['quedan'] = 0
+                _progreso['activo'] = False
             finally:
                 ex.shutdown(wait=False, cancel_futures=True)
 

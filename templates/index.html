@@ -401,6 +401,37 @@ function aplicarModoUI() {
 document.addEventListener('DOMContentLoaded', () => { aplicarModoUI(); actualizarBotonEspana(); });
 
 let __msXhr = null;
+let __msProgreso = null;
+function actualizarProgreso() {
+  fetch('/progreso', {cache: 'no-store'})
+    .then(r => r.ok ? r.json() : null)
+    .then(p => {
+      if (!p) return;
+      const counter = document.getElementById('loading-counter');
+      const bar = document.getElementById('loading-bar');
+      const last = document.getElementById('loading-last');
+      if (p.total > 0) {
+        if (counter) counter.textContent = p.quedan > 0
+          ? `Quedan ${p.quedan} de ${p.total} tiendas por buscar`
+          : `Completadas ${p.completadas} de ${p.total} tiendas`;
+        if (bar) bar.style.width = Math.round(100 * p.completadas / p.total) + '%';
+        if (last) last.textContent = p.ultima ? `Última consultada: ${p.ultima}` : 'Consultando tiendas en paralelo...';
+      } else {
+        if (counter) counter.textContent = 'Preparando resultados...';
+        if (bar) bar.style.width = '12%';
+        if (last) last.textContent = '';
+      }
+    })
+    .catch(() => {});
+}
+function iniciarProgreso() {
+  detenerProgreso();
+  actualizarProgreso();
+  __msProgreso = setInterval(actualizarProgreso, 1000);
+}
+function detenerProgreso() {
+  if (__msProgreso) { clearInterval(__msProgreso); __msProgreso = null; }
+}
 function entrarModoResultados(q) {
   const sidebar = document.getElementById('sidebar');
   const panel = document.getElementById('results-panel');
@@ -432,6 +463,7 @@ function volverABusqueda() {
   }, 100);
 }
 function detenerBusqueda() {
+  detenerProgreso();
   if (__msXhr) { try { __msXhr.abort(); } catch(e) {} __msXhr = null; }
   const results = document.getElementById('results');
   if (results) {
@@ -445,6 +477,7 @@ document.body.addEventListener('htmx:beforeRequest', function(evt) {
   const form = document.getElementById('search-form');
   if (evt.target === form) {
     __msXhr = evt.detail.xhr;
+    iniciarProgreso();
     const q = (form.querySelector('[name=q]').value || '').trim();
     entrarModoResultados(q);
     const n = form.querySelectorAll('.store-check:checked').length;
@@ -464,6 +497,11 @@ document.body.addEventListener('htmx:beforeRequest', function(evt) {
             <div>
               <div class="text-lg font-semibold text-slate-800">${q ? `Buscando "${q}"...` : 'Aplicando filtros...'}</div>
               <div class="text-sm text-slate-500 mt-1">${n ? `Consultando ${n} tienda(s) en paralelo.` : 'Selecciona al menos una tienda.'}</div>
+              <div class="text-sm font-semibold text-indigo-700 mt-2" id="loading-counter">Quedan ${n} de ${n} tiendas por buscar</div>
+              <div class="mt-2 h-2 w-full max-w-sm bg-slate-100 rounded-full overflow-hidden">
+                <div id="loading-bar" class="h-full bg-indigo-600 rounded-full transition-all duration-500" style="width:0%"></div>
+              </div>
+              <div class="text-xs text-slate-500 mt-1" id="loading-last">Consultando tiendas en paralelo...</div>
             </div>
           </div>
           <button type="button" onclick="detenerBusqueda()" class="px-4 py-2 text-sm font-semibold bg-white border border-red-200 text-red-700 rounded-lg hover:bg-red-50">Detener búsqueda</button>
@@ -479,7 +517,7 @@ document.body.addEventListener('htmx:beforeRequest', function(evt) {
 });
 document.body.addEventListener('htmx:afterRequest', function(evt) {
   const form = document.getElementById('search-form');
-  if (evt.target === form) { __msXhr = null; }
+  if (evt.target === form) { __msXhr = null; detenerProgreso(); }
 });
 </script>
 </body>
