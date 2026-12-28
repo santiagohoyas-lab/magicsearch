@@ -5,7 +5,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import List, Optional
 
 from fastapi import FastAPI, Form, Request
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, StreamingResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
@@ -15,7 +15,7 @@ from scraper import (BUSCADORES_TIENDAS, buscar_en_tienda, config_tienda,
                      reiniciar_estado_busqueda)
 from core import (TIPOS_PRODUCTO, ORDENES, VISTAS, GBP_A_EUR_DEFECTO,
                   agrupar_productos, deduplicar_ofertas, es_en_stock,
-                  exportar_csv, exportar_excel, exportar_json, fav_key,
+                  fav_key,
                   filtrar_productos, gbp_a_eur, ordenar_productos, precio_eur_aprox,
                   precio_num, tipo_producto)
 
@@ -509,22 +509,6 @@ async def detalle(request: Request, url: str = '', tienda: str = '', nombre: str
     if not detalles.get('titulo'):
         detalles['titulo'] = nombre or 'Ficha del producto'
     return templates.TemplateResponse(request, 'partials/detail.html', {'request': request, 'd': detalles, 'url': url, 'tienda': tienda, 'nombre': nombre, 'tienda_pais': TIENDA_PAIS, 'pais_bandera': PAIS_BANDERA})
-
-
-@app.get('/export/{fmt}')
-async def export(fmt: str):
-    prefs = obtener_prefs()
-    rate, _ = gbp_a_eur(prefs.get('gbp_modo', 'auto'), prefs.get('gbp_a_eur_manual', GBP_A_EUR_DEFECTO))
-    resultados = _estado.get('todos', [])
-    filtrados = _filtrar_y_preparar(resultados, prefs, rate)
-    nombre = f"magicsearch_{(_estado.get('query') or 'resultados').strip().replace(' ','_')[:40]}"
-    if fmt == 'csv':
-        return StreamingResponse(iter([exportar_csv(filtrados, rate)]), media_type='text/csv', headers={'Content-Disposition': f'attachment; filename="{nombre}.csv"'})
-    if fmt == 'json':
-        return StreamingResponse(iter([exportar_json(filtrados, rate)]), media_type='application/json', headers={'Content-Disposition': f'attachment; filename="{nombre}.json"'})
-    if fmt == 'xlsx':
-        return StreamingResponse(iter([exportar_excel(filtrados, rate)]), media_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', headers={'Content-Disposition': f'attachment; filename="{nombre}.xlsx"'})
-    return JSONResponse({'error': 'formato no soportado'}, status_code=400)
 
 
 if __name__ == '__main__':
