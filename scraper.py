@@ -2897,6 +2897,7 @@ class _TMPlaywrightWorker:
 
 _PW_INSTALL_INTENTADO = False
 _PW_STARTUP_LANZADO = False
+_PW_INSTALL_THREAD = None
 
 
 def _precalentar_chromium():
@@ -2914,12 +2915,14 @@ def iniciar_instalacion_chromium():
         return
     _PW_STARTUP_LANZADO = True
     import threading
+    global _PW_INSTALL_THREAD
 
     def _tarea():
         _auto_instalar_chromium()
         _precalentar_chromium()
 
-    threading.Thread(target=_tarea, name='pw-install', daemon=True).start()
+    _PW_INSTALL_THREAD = threading.Thread(target=_tarea, name='pw-install', daemon=True)
+    _PW_INSTALL_THREAD.start()
 
 
 def _chromium_disponible():
@@ -2961,7 +2964,12 @@ def _auto_instalar_chromium():
 
 
 def _tm_get_pw_worker():
-    global _TM_PW_WORKER
+    global _TM_PW_WORKER, _PW_INSTALL_THREAD
+    # Si la instalación de Chromium sigue en curso, esperar a que termine
+    # antes de lanzarlo (evita ETXTBSY mientras se extrae el binario).
+    hilo = _PW_INSTALL_THREAD
+    if hilo is not None and hilo.is_alive():
+        hilo.join(timeout=300)
     with _TM_PW_LOCK:
         worker = _TM_PW_WORKER
         if worker is None or worker._retired or not worker._thread.is_alive():
