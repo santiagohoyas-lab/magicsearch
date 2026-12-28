@@ -27,7 +27,7 @@
 
     <main class="max-w-7xl mx-auto px-4 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
       <!-- Sidebar / filtros -->
-      <aside class="lg:col-span-4 xl:col-span-3">
+      <aside id="sidebar" class="lg:col-span-4 xl:col-span-3">
         <div class="lg:hidden mb-2">
           <button type="button" onclick="document.getElementById('filters-body').classList.toggle('hidden');this.querySelector('span').textContent=document.getElementById('filters-body').classList.contains('hidden')?'Mostrar filtros':'Ocultar filtros'" class="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 text-sm font-semibold text-slate-700 shadow-sm flex justify-between items-center">
             <span>Mostrar filtros</span> <span class="text-slate-400">⚙️</span>
@@ -217,7 +217,16 @@
       </aside>
 
       <!-- Resultados -->
-      <section class="lg:col-span-8 xl:col-span-9">
+      <section id="results-panel" class="lg:col-span-8 xl:col-span-9">
+        <div id="results-toolbar" class="hidden bg-white border border-indigo-200 rounded-2xl shadow-sm px-4 py-3 mb-4 flex items-center justify-between gap-3 flex-wrap">
+          <div class="flex items-center gap-2 text-sm text-slate-600 min-w-0">
+            <span class="font-semibold text-indigo-700">Resultados</span>
+            <span id="results-toolbar-q" class="truncate"></span>
+          </div>
+          <button type="button" onclick="volverABusqueda()" class="shrink-0 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition">
+            ← Volver a búsqueda
+          </button>
+        </div>
         <div id="results">
           {% include 'partials/results.html' %}
         </div>
@@ -392,6 +401,36 @@ function aplicarModoUI() {
 document.addEventListener('DOMContentLoaded', () => { aplicarModoUI(); actualizarBotonEspana(); });
 
 let __msXhr = null;
+function entrarModoResultados(q) {
+  const sidebar = document.getElementById('sidebar');
+  const panel = document.getElementById('results-panel');
+  const toolbar = document.getElementById('results-toolbar');
+  const toolbarQ = document.getElementById('results-toolbar-q');
+  if (sidebar) sidebar.classList.add('hidden');
+  if (panel) {
+    panel.classList.remove('lg:col-span-8', 'xl:col-span-9');
+    panel.classList.add('lg:col-span-12', 'xl:col-span-12');
+  }
+  if (toolbar) toolbar.classList.remove('hidden');
+  if (toolbarQ) toolbarQ.textContent = q ? `para «${q}»` : '';
+  window.scrollTo({top: 0, behavior: 'smooth'});
+}
+function volverABusqueda() {
+  const sidebar = document.getElementById('sidebar');
+  const panel = document.getElementById('results-panel');
+  const toolbar = document.getElementById('results-toolbar');
+  if (sidebar) sidebar.classList.remove('hidden');
+  if (panel) {
+    panel.classList.remove('lg:col-span-12', 'xl:col-span-12');
+    panel.classList.add('lg:col-span-8', 'xl:col-span-9');
+  }
+  if (toolbar) toolbar.classList.add('hidden');
+  window.scrollTo({top: 0, behavior: 'smooth'});
+  setTimeout(() => {
+    const inp = document.querySelector('#search-form [name=q]');
+    if (inp) inp.focus();
+  }, 100);
+}
 function detenerBusqueda() {
   if (__msXhr) { try { __msXhr.abort(); } catch(e) {} __msXhr = null; }
   const results = document.getElementById('results');
@@ -407,6 +446,7 @@ document.body.addEventListener('htmx:beforeRequest', function(evt) {
   if (evt.target === form) {
     __msXhr = evt.detail.xhr;
     const q = (form.querySelector('[name=q]').value || '').trim();
+    entrarModoResultados(q);
     const n = form.querySelectorAll('.store-check:checked').length;
     const title = document.getElementById('loading-title');
     const sub = document.getElementById('loading-sub');
