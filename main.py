@@ -274,6 +274,18 @@ def _reconstruir_resultados():
     return res
 
 
+def _mensaje_error_amigable(tienda, msg):
+    m = str(msg)
+    low = m.lower()
+    if '403' in low or 'forbidden' in low:
+        return f'{tienda}: la tienda bloqueó el acceso desde el servidor (403). Prueba de nuevo más tarde o selecciona menos tiendas.'
+    if "executable doesn't exist" in low or 'playwright install' in low:
+        return f'{tienda}: el navegador automático no está instalado en el servidor. Prueba de nuevo tras el despliegue.'
+    if 'timed out' in low or 'timeout' in low or 'tardó demasiado' in low:
+        return f'{tienda}: no respondió a tiempo. Puedes usar «Búsqueda rápida» (modo experto) o probar de nuevo.'
+    return m
+
+
 @app.post('/buscar', response_class=HTMLResponse)
 async def buscar(request: Request,
                  q: str = Form(''),
@@ -380,7 +392,7 @@ async def buscar(request: Request,
                         try:
                             res = fut.result(timeout=0)
                         except Exception as e:
-                            res = f"Error: {e}"
+                            res = _mensaje_error_amigable(nombre, e)
                         info_tienda = estado_ultima_busqueda().get(nombre, {})
                         if isinstance(res, list):
                             cache_set(nombre, query, res)
@@ -393,7 +405,7 @@ async def buscar(request: Request,
                                             'segundos': info_tienda.get('segundos'), 'intentos': info_tienda.get('intentos')})
                         else:
                             resumen.append({'tienda': nombre, 'n': 0, 'mostrados': 0, 'estado': 'error',
-                                            'msg': str(res), 'segundos': info_tienda.get('segundos'), 'intentos': info_tienda.get('intentos')})
+                                            'msg': _mensaje_error_amigable(nombre, res), 'segundos': info_tienda.get('segundos'), 'intentos': info_tienda.get('intentos')})
                         _progreso['completadas'] += 1
                         _progreso['quedan'] = max(0, _progreso['total'] - _progreso['completadas'])
                         _progreso['ultima'] = nombre

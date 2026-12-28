@@ -3082,16 +3082,37 @@ def _buscar_en_sitio_magilandia(query):
     query_encoded = urllib.parse.quote(query)
     url = f"https://www.magilandia.es/module/iqitsearch/searchiqit?s={query_encoded}"
     headers = {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+        'User-Agent': ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) '
+                       'AppleWebKit/537.36 (KHTML, like Gecko) '
+                       'Chrome/126.0.0.0 Safari/537.36'),
+        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
         'Accept-Language': 'es-ES,es;q=0.9,en;q=0.8',
+        'Accept-Encoding': 'identity',
+        'Upgrade-Insecure-Requests': '1',
+        'Sec-Fetch-Dest': 'document',
+        'Sec-Fetch-Mode': 'navigate',
+        'Sec-Fetch-Site': 'none',
+        'Sec-Fetch-User': '?1',
     }
+    html = None
+    last_err = None
     try:
         req = urllib.request.Request(url, headers=headers)
         with urllib.request.urlopen(req, timeout=timeout_tienda('Magilandia')) as resp:
             html = resp.read().decode('utf-8', errors='ignore')
-        soup = BeautifulSoup(html, 'html.parser')
     except Exception as e:
-        return f"Error Magilandia: {e}"
+        last_err = e
+        # Si bloquea al servidor (403/429), intentar con navegador real
+        if isinstance(e, urllib.error.HTTPError) and e.code in (403, 429, 503):
+            try:
+                html = _tm_pw_fetch_html(url, wait_ms=1200,
+                                         timeout=int(timeout_tienda('Magilandia') * 1000))
+                last_err = None
+            except Exception as e2:
+                last_err = e2
+    if html is None:
+        return f"Error Magilandia: {last_err}"
+    soup = BeautifulSoup(html, 'html.parser')
 
     resultados = []
     vistos = set()
@@ -4441,22 +4462,26 @@ def buscar_productos_selecciones_magicas(query):
     if not termino:
         return list(resultados_sitio)
 
-    finales = []
-    for p in resultados_sitio:
-        if coincide(p):
-            finales.append(p)
-            continue
-        # Si el título no coincide, comprobar autor en la ficha (útil para libros)
-        if p.get('url'):
+    finales = [p for p in resultados_sitio if coincide(p)]
+    pendientes = [p for p in resultados_sitio if p not in finales and p.get('url')][:24]
+    if pendientes:
+        from concurrent.futures import ThreadPoolExecutor
+
+        def _comprobar_autor(p):
             try:
                 detalles = obtener_detalles_producto(p['url'])
                 autor = (detalles or {}).get('autores', '')
                 if autor:
                     p['autores'] = autor
-                if _coincide_producto(termino, p.get('nombre', ''), p.get('autores', ''), p.get('es_libro')):
-                    finales.append(p)
+                return p if _coincide_producto(termino, p.get('nombre', ''),
+                                               p.get('autores', ''), p.get('es_libro')) else None
             except Exception:
-                pass
+                return None
+
+        with ThreadPoolExecutor(max_workers=6) as ex:
+            for extra in ex.map(_comprobar_autor, pendientes):
+                if extra is not None:
+                    finales.append(extra)
     return finales
 
 
@@ -4947,7 +4972,7 @@ def _obtener_detalles_producto_uncached(url):
             soup = BeautifulSoup(html, 'html.parser')
         else:
             req = urllib.request.Request(_url_segura(url), headers=headers)
-            with urllib.request.urlopen(req) as response:
+            with urllib.request.urlopen(req, timeout=10) as response:
                 html = response.read()
             soup = BeautifulSoup(html, 'html.parser')
         detalles = {}
