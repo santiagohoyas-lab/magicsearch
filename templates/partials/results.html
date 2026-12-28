@@ -1,0 +1,158 @@
+<div class="space-y-4">
+  {% if error %}
+    <div class="bg-amber-50 border border-amber-200 text-amber-800 rounded-xl p-4">{{ error }}</div>
+  {% endif %}
+
+  {% if resumen %}
+  <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h2 class="text-lg font-bold text-slate-800">Resultados{% if query %} para "<span class="text-indigo-700">{{ query }}</span>"{% endif %}</h2>
+        <p class="text-sm text-slate-500">
+          {% if prefs.filtro_vista == 'Agrupada por producto' %}
+            Mostrando {{ grupos|length }} producto(s) / {{ total_filtrado }} oferta(s) de {{ total }} resultado(s) brutos
+          {% else %}
+            Mostrando {{ total_filtrado }} de {{ total }} resultado(s)
+          {% endif %}
+        </p>
+      </div>
+      <div class="flex gap-2 flex-wrap">
+        <a href="/export/csv" class="px-3 py-2 text-sm bg-slate-100 hover:bg-slate-200 rounded-lg">⬇ CSV</a>
+        <a href="/export/xlsx" class="px-3 py-2 text-sm bg-slate-100 hover:bg-slate-200 rounded-lg">⬇ Excel</a>
+        <a href="/export/json" class="px-3 py-2 text-sm bg-slate-100 hover:bg-slate-200 rounded-lg">⬇ JSON</a>
+      </div>
+    </div>
+
+    <details class="mt-4">
+      <summary class="cursor-pointer text-sm font-medium text-slate-700">Estado de tiendas / detalle</summary>
+      <div class="mt-3 grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
+        <div class="bg-slate-50 rounded-lg p-3"><div class="text-slate-500">Tiendas</div><div class="font-bold text-lg">{{ resumen|length }}</div></div>
+        <div class="bg-green-50 rounded-lg p-3"><div class="text-slate-500">OK</div><div class="font-bold text-lg">{{ resumen|selectattr('estado','equalto','ok')|list|length }}</div></div>
+        <div class="bg-blue-50 rounded-lg p-3"><div class="text-slate-500">Caché</div><div class="font-bold text-lg">{{ resumen|selectattr('estado','equalto','cache')|list|length }}</div></div>
+        <div class="bg-amber-50 rounded-lg p-3"><div class="text-slate-500">Con error</div><div class="font-bold text-lg">{{ resumen|selectattr('estado','equalto','error')|list|length }}</div></div>
+      </div>
+      <div class="mt-3 space-y-2">
+        {% for r in resumen %}
+        <div class="flex flex-wrap items-center justify-between gap-2 text-sm border-b border-slate-100 pb-2">
+          <div>
+            {% if r.estado == 'ok' %}<span class="text-green-600 font-medium">✅ {{ r.tienda }}</span>
+            {% elif r.estado == 'cache' %}<span class="text-blue-600 font-medium">⚡ {{ r.tienda }}</span>
+            {% else %}<span class="text-amber-600 font-medium">⚠️ {{ r.tienda }}</span>{% endif %}
+            <span class="text-slate-500 ml-2">{{ r.n }} resultado(s){% if r.segundos %} · {{ r.segundos }} s{% endif %}{% if r.intentos and r.intentos>1 %} · {{ r.intentos }} intentos{% endif %}{% if r.mostrados is not none and r.mostrados != r.n %} · mostrando {{ r.mostrados }}{% endif %}</span>
+            {% if r.msg %}<div class="text-xs text-amber-700 mt-1">{{ r.msg }}</div>{% endif %}
+          </div>
+          {% if r.n and r.mostrados is not none and r.mostrados < r.n %}
+          <div class="flex gap-2">
+            <form hx-post="/mas_tienda" hx-target="#results" hx-swap="innerHTML">
+              <input type="hidden" name="tienda" value="{{ r.tienda }}"><input type="hidden" name="modo" value="mas20">
+              <button class="px-2 py-1 bg-indigo-50 text-indigo-700 rounded hover:bg-indigo-100 text-xs">+20</button>
+            </form>
+            <form hx-post="/mas_tienda" hx-target="#results" hx-swap="innerHTML">
+              <input type="hidden" name="tienda" value="{{ r.tienda }}"><input type="hidden" name="modo" value="todo">
+              <button class="px-2 py-1 bg-indigo-50 text-indigo-700 rounded hover:bg-indigo-100 text-xs">Todo</button>
+            </form>
+          </div>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+    </details>
+  </div>
+  {% endif %}
+
+  {% if not resumen and not error %}
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-10 text-center text-slate-500">
+      <div class="text-5xl mb-3">🔎</div>
+      <p class="text-lg font-medium text-slate-700">Escribe un término y pulsa Buscar</p>
+      <p class="mt-1">Compara precios, stock y enlaces de tiendas de magia en un solo sitio.</p>
+    </div>
+  {% endif %}
+
+  {% if resumen and total_filtrado == 0 and not error %}
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-8 text-center text-slate-500">
+      No hay resultados con los filtros actuales.
+    </div>
+  {% endif %}
+
+  {% if prefs.filtro_vista == 'Agrupada por producto' and grupos %}
+    <div class="space-y-4">
+      {% for grupo in grupos %}
+        {% set principal = grupo[0] %}
+        {% set nums = [] %}
+        {% for p in grupo %}{% if p.precio_num_val is defined %}{% endif %}{% endfor %}
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+          <div class="p-4 bg-slate-50 border-b border-slate-200 flex gap-4 items-start">
+            {% if principal.imagen %}<img src="{{ principal.imagen }}" alt="" class="w-20 h-20 object-contain rounded-lg bg-white border border-slate-200">{% endif %}
+            <div class="flex-1 min-w-0">
+              <h3 class="font-bold text-slate-800 text-lg leading-snug">{{ principal.nombre }}</h3>
+              {% if principal.autores %}<p class="text-sm text-slate-500 mt-1">✍️ {{ principal.autores }}</p>{% endif %}
+              <div class="mt-2 flex flex-wrap gap-2 text-xs">
+                <span class="bg-indigo-100 text-indigo-700 px-2 py-1 rounded-full font-medium">{{ grupo|length }} oferta(s)</span>
+                {% set precios = grupo|map(attribute='precio')|list %}
+              </div>
+            </div>
+          </div>
+          <div class="divide-y divide-slate-100">
+            {% for oferta in grupo %}
+            <div class="p-3 flex flex-wrap md:flex-nowrap items-center gap-3">
+              <div class="flex items-center gap-2 min-w-[180px]">
+                {% set pais = tienda_pais.get(oferta.tienda,'') %}
+                {% if pais_bandera.get(pais) %}<img src="{{ pais_bandera.get(pais) }}" class="w-5 h-3.5 object-cover rounded-sm border border-slate-200" alt="{{ pais }}">{% endif %}
+                <span class="inline-flex items-center px-2 py-1 rounded-md bg-blue-100 text-blue-700 text-xs font-semibold">{{ oferta.tienda }}</span>
+              </div>
+              <div class="font-bold text-green-700 min-w-[120px]">
+                {{ oferta.precio }}
+                {% if oferta.precio_eur %}<span class="text-slate-400 font-normal text-xs">({{ oferta.precio_eur }})</span>{% endif %}
+              </div>
+              <div class="min-w-[120px]">
+                {% if oferta.en_stock %}
+                  <span class="px-2 py-1 rounded-md bg-green-100 text-green-700 text-xs font-semibold">✅ {{ oferta.stock or 'En stock' }}</span>
+                {% else %}
+                  <span class="px-2 py-1 rounded-md bg-red-100 text-red-700 text-xs font-semibold">❌ {{ oferta.stock or 'Sin stock' }}</span>
+                {% endif %}
+              </div>
+              <div class="flex gap-2 ml-auto">
+                {% if oferta.url %}<a href="{{ oferta.url }}" target="_blank" rel="noopener" class="px-3 py-2 text-sm bg-white border border-slate-300 hover:bg-slate-50 rounded-lg">🔗 Ver</a>{% endif %}
+                <button onclick="openDetail('{{ oferta.url|e }}','{{ oferta.tienda|e }}','{{ (oferta.nombre or '')|e }}')" class="px-3 py-2 text-sm bg-white border border-slate-300 hover:bg-slate-50 rounded-lg">📋 Ficha</button>
+                <button class="fav-btn {{ 'on' if oferta.es_favorito else '' }}" hx-post="/favorito" hx-vals='{"tienda":"{{ oferta.tienda|e }}","url":"{{ (oferta.url or '')|e }}","nombre":"{{ (oferta.nombre or '')|e }}"}' hx-swap="outerHTML" title="Favorito">{{ '★' if oferta.es_favorito else '☆' }}</button>
+              </div>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  {% elif resultados %}
+    <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+      {% for p in resultados %}
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden flex flex-col">
+        <div class="p-4 flex gap-3">
+          {% if p.imagen %}<img src="{{ p.imagen }}" alt="" class="w-24 h-24 object-contain rounded-lg bg-slate-50 border border-slate-100">{% endif %}
+          <div class="min-w-0 flex-1">
+            <h3 class="font-semibold text-slate-800 leading-snug line-clamp-3">{{ p.nombre }}</h3>
+            {% if p.autores %}<p class="text-xs text-slate-500 mt-1 line-clamp-2">✍️ {{ p.autores }}</p>{% endif %}
+          </div>
+        </div>
+        <div class="px-4 pb-2 flex flex-wrap gap-2 items-center">
+          {% set pais = tienda_pais.get(p.tienda,'') %}
+          {% if pais_bandera.get(pais) %}<img src="{{ pais_bandera.get(pais) }}" class="w-5 h-3.5 object-cover rounded-sm border border-slate-200" alt="{{ pais }}">{% endif %}
+          <span class="inline-flex items-center px-2 py-1 rounded-md bg-blue-100 text-blue-700 text-xs font-semibold">{{ p.tienda }}</span>
+          {% if p.en_stock %}
+            <span class="px-2 py-1 rounded-md bg-green-100 text-green-700 text-xs font-semibold">✅ {{ p.stock or 'En stock' }}</span>
+          {% else %}
+            <span class="px-2 py-1 rounded-md bg-red-100 text-red-700 text-xs font-semibold">❌ {{ p.stock or 'Sin stock' }}</span>
+          {% endif %}
+        </div>
+        <div class="px-4 pb-3 mt-auto">
+          <div class="text-xl font-extrabold text-green-700">{{ p.precio }} {% if p.precio_eur %}<span class="text-sm font-normal text-slate-400">({{ p.precio_eur }})</span>{% endif %}</div>
+          <div class="mt-3 flex gap-2">
+            {% if p.url %}<a href="{{ p.url }}" target="_blank" rel="noopener" class="flex-1 text-center px-3 py-2 text-sm bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-medium">🔗 Ver</a>{% endif %}
+            <button onclick="openDetail('{{ p.url|e }}','{{ p.tienda|e }}','{{ (p.nombre or '')|e }}')" class="px-3 py-2 text-sm bg-white border border-slate-300 hover:bg-slate-50 rounded-lg">📋 Ficha</button>
+            <button class="fav-btn {{ 'on' if p.es_favorito else '' }}" hx-post="/favorito" hx-vals='{"tienda":"{{ p.tienda|e }}","url":"{{ (p.url or '')|e }}","nombre":"{{ (p.nombre or '')|e }}"}' hx-swap="outerHTML" title="Favorito">{{ '★' if p.es_favorito else '☆' }}</button>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+</div>

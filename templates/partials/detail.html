@@ -1,0 +1,45 @@
+<div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+  <div>
+    {% if d.imagen %}
+      <img src="{{ d.imagen }}" alt="{{ d.titulo or nombre or 'Producto' }}" class="w-full rounded-xl border border-slate-200 bg-white object-contain">
+    {% else %}
+      <div class="w-full aspect-square bg-slate-100 rounded-xl flex items-center justify-center text-slate-400">Sin imagen</div>
+    {% endif %}
+    <div class="mt-4 space-y-2 text-sm">
+      <div><span class="font-semibold">Tienda:</span>
+        {% set pais = tienda_pais.get(tienda,'') %}
+        {% if pais_bandera.get(pais) %}<img src="{{ pais_bandera.get(pais) }}" class="inline w-5 h-3.5 object-cover rounded-sm border border-slate-200 mr-1" alt="">{% endif %}
+        {{ tienda }}
+      </div>
+      {% if d.precio %}<div><span class="font-semibold">Precio:</span> <span class="text-green-700 font-bold">{{ d.precio }}</span></div>{% endif %}
+      {% if d.stock %}<div><span class="font-semibold">Stock:</span> {{ d.stock }}</div>{% endif %}
+      {% if d.autores %}<div><span class="font-semibold">Autor:</span> {{ d.autores }}</div>{% endif %}
+      {% if d.año_edicion %}<div><span class="font-semibold">Año:</span> {{ d.año_edicion }}</div>{% endif %}
+      {% if d.categorias %}<div><span class="font-semibold">Categorías:</span> {{ d.categorias }}</div>{% endif %}
+      {% if d.sku %}<div><span class="font-semibold">SKU:</span> {{ d.sku }}</div>{% endif %}
+      {% if d.nota_disponibilidad %}<div class="text-amber-700">{{ d.nota_disponibilidad }}</div>{% endif %}
+      {% if url %}<a href="{{ url }}" target="_blank" rel="noopener" class="inline-block mt-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-medium">🔗 Ver en tienda</a>{% endif %}
+    </div>
+  </div>
+  <div class="md:col-span-2 space-y-4">
+    <h2 class="text-2xl font-bold text-slate-800">{{ d.titulo or nombre or 'Ficha del producto' }}</h2>
+    {% if d.subtitulo %}<p class="text-slate-500">{{ d.subtitulo }}</p>{% endif %}
+    {% if d.descripcion_corta %}
+      <div>
+        <h4 class="font-semibold text-slate-700 mb-1">Descripción corta</h4>
+        <p class="text-slate-600 whitespace-pre-line">{{ d.descripcion_corta }}</p>
+      </div>
+    {% endif %}
+    {% if d.descripcion_completa %}
+      <div>
+        <h4 class="font-semibold text-slate-700 mb-1">Descripción completa</h4>
+        <div class="text-slate-600 whitespace-pre-line text-sm leading-relaxed max-h-[50vh] overflow-auto pr-2">{{ d.descripcion_completa }}</div>
+      </div>
+    {% endif %}
+    {% if not d.descripcion_corta and not d.descripcion_completa %}
+      <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 text-slate-600">
+        No se pudo extraer la descripción completa desde la tienda, pero puedes ver el producto en su web.
+      </div>
+    {% endif %}
+  </div>
+</div>
