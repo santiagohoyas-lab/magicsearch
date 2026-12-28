@@ -248,6 +248,29 @@ async def diag():
     }
 
 
+@app.get('/diag_pw')
+async def diag_pw():
+    import time as _t
+    out = {}
+    try:
+        from playwright.sync_api import sync_playwright
+        with sync_playwright() as pw:
+            t0 = _t.monotonic()
+            browser = pw.chromium.launch(headless=True, timeout=12000)
+            out['launch'] = round(_t.monotonic() - t0, 2)
+            page = browser.new_page()
+            t0 = _t.monotonic()
+            page.goto('https://tiendamagia.com/es/module/ambjolisearch/jolisearch?s=jose%20quesoyyo',
+                      wait_until='domcontentloaded', timeout=12000)
+            out['goto'] = round(_t.monotonic() - t0, 2)
+            out['title'] = page.title()
+            out['len'] = len(page.content())
+            browser.close()
+    except Exception as e:
+        out['error'] = f'{type(e).__name__}: {e}'
+    return out
+
+
 @app.get('/health')
 async def health():
     return {'ok': True, 'version': 'v2-pw'}
