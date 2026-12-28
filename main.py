@@ -230,7 +230,7 @@ async def progreso():
 
 @app.get('/health')
 async def health():
-    return {'ok': True}
+    return {'ok': True, 'version': 'b6e07ed-pw'}
 
 
 def _filtrar_y_preparar(productos, prefs, gbp_rate):

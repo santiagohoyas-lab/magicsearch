@@ -2895,13 +2895,20 @@ def _auto_instalar_chromium():
     _PW_INSTALL_INTENTADO = True
     import subprocess
     import sys
-    try:
-        subprocess.run([sys.executable, '-m', 'playwright', 'install', 'chromium'],
-                       check=True, timeout=240,
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        return True
-    except Exception:
-        return False
+    log_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), '_pw_install.log')
+    cmds = [
+        [sys.executable, '-m', 'playwright', 'install', 'chromium'],
+        [sys.executable, '-m', 'playwright', 'install', '--with-deps', 'chromium'],
+    ]
+    with open(log_path, 'w', encoding='utf-8') as log:
+        for cmd in cmds:
+            try:
+                r = subprocess.run(cmd, stdout=log, stderr=subprocess.STDOUT, timeout=240)
+                if r.returncode == 0:
+                    return True
+            except Exception as e:
+                log.write(f'\nError: {e}\n')
+    return False
 
 
 def _tm_get_pw_worker():
