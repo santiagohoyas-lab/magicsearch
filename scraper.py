@@ -2885,6 +2885,17 @@ class _TMPlaywrightWorker:
 
 
 _PW_INSTALL_INTENTADO = False
+_PW_STARTUP_LANZADO = False
+
+
+def iniciar_instalacion_chromium():
+    """Lanza en segundo plano la instalación de Chromium si falta."""
+    global _PW_STARTUP_LANZADO
+    if _PW_STARTUP_LANZADO:
+        return
+    _PW_STARTUP_LANZADO = True
+    import threading
+    threading.Thread(target=_auto_instalar_chromium, name='pw-install', daemon=True).start()
 
 
 def _auto_instalar_chromium():
@@ -4497,7 +4508,8 @@ def buscar_productos_selecciones_magicas(query):
         return list(resultados_sitio)
 
     finales = [p for p in resultados_sitio if coincide(p)]
-    pendientes = [p for p in resultados_sitio if p not in finales and p.get('url')][:24]
+    pendientes = [p for p in resultados_sitio
+                  if p not in finales and p.get('es_libro') and p.get('url')][:12]
     if pendientes:
         from concurrent.futures import ThreadPoolExecutor
 
@@ -4512,7 +4524,7 @@ def buscar_productos_selecciones_magicas(query):
             except Exception:
                 return None
 
-        with ThreadPoolExecutor(max_workers=6) as ex:
+        with ThreadPoolExecutor(max_workers=8) as ex:
             for extra in ex.map(_comprobar_autor, pendientes):
                 if extra is not None:
                     finales.append(extra)

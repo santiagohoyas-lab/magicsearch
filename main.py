@@ -10,6 +10,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 import scraper
+scraper.iniciar_instalacion_chromium()
 from scraper import (BUSCADORES_TIENDAS, buscar_en_tienda, config_tienda,
                      estado_ultima_busqueda, obtener_detalles_producto,
                      reiniciar_estado_busqueda)
@@ -230,7 +231,7 @@ async def progreso():
 
 @app.get('/health')
 async def health():
-    return {'ok': True, 'version': 'b6e07ed-pw'}
+    return {'ok': True, 'version': 'v2-pw'}
 
 
 def _filtrar_y_preparar(productos, prefs, gbp_rate):
@@ -280,7 +281,7 @@ def _mensaje_error_amigable(tienda, msg):
     if '403' in low or 'forbidden' in low:
         return f'{tienda}: la tienda bloqueó el acceso desde el servidor (403). Prueba de nuevo más tarde o selecciona menos tiendas.'
     if "executable doesn't exist" in low or 'playwright install' in low:
-        return f'{tienda}: el navegador automático no está instalado en el servidor. Prueba de nuevo tras el despliegue.'
+        return f'{tienda}: Chromium se está instalando en el servidor. Prueba de nuevo en un minuto.'
     if 'timed out' in low or 'timeout' in low or 'tardó demasiado' in low:
         return f'{tienda}: no respondió a tiempo. Puedes usar «Búsqueda rápida» (modo experto) o probar de nuevo.'
     return m
