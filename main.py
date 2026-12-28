@@ -270,7 +270,7 @@ def diag_mag():
     try:
         t0 = _t.monotonic()
         from bs4 import BeautifulSoup
-        html = scraper._tm_pw_fetch_html(url, wait_ms=1500, timeout=12000)
+        html = scraper._tm_pw_fetch_html(url, wait_ms=1000, timeout=14000, cloudflare=True)
         soup = BeautifulSoup(html, 'html.parser')
         items = soup.select('article.product-miniature, .js-product-miniature')
         out['pw'] = {'len': len(html), 's': round(_t.monotonic()-t0, 2),
