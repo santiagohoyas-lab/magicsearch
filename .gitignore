@@ -11,6 +11,7 @@ search_page.html
 playwright-report/
 test-results/
 *_cache.json
+!/*_products_cache.json
 cache.json
 cache_busquedas.json
 preferencias.json

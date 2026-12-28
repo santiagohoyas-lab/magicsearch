@@ -358,7 +358,10 @@ async def buscar(request: Request,
         if pendientes:
             max_workers = min(8, max(1, len(pendientes)))
             deadline = 15 if rapida else 28
-            with ThreadPoolExecutor(max_workers=max_workers) as ex:
+            # No usar `with`: shutdown(wait=True) bloquearía la respuesta aunque
+            # as_completed haya agotado el deadline y una tienda siga colgada.
+            ex = ThreadPoolExecutor(max_workers=max_workers)
+            try:
                 futuros = {ex.submit(buscar_en_tienda, n, query): n for n, _ in pendientes}
                 try:
                     for fut in as_completed(futuros, timeout=deadline):
@@ -390,6 +393,8 @@ async def buscar(request: Request,
                     fut.cancel()
                     resumen.append({'tienda': nombre, 'n': 0, 'mostrados': 0, 'estado': 'error',
                                     'msg': f'Tardó demasiado (>{deadline}s). Prueba modo rápido o busca solo esta tienda.'})
+            finally:
+                ex.shutdown(wait=False, cancel_futures=True)
 
         _estado.update({
             'todos': resultados,
