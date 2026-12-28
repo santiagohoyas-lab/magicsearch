@@ -2835,7 +2835,9 @@ class _TMPlaywrightWorker:
                         titulo = page.title()
                     except Exception:
                         break
-                    if 'just a moment' not in titulo.lower() and 'something went wrong' not in titulo.lower():
+                    low_t = titulo.lower()
+                    if not any(s in low_t for s in ('just a moment', 'un momento',
+                                                    'something went wrong', 'algo sali')):
                         break
                     page.wait_for_timeout(1000)
             return page.content()
@@ -2985,8 +2987,32 @@ def _tm_get_pw_worker():
         return worker
 
 
+_CF_PW_LOCK = threading.RLock()
+_CF_PW_WORKER = None
+
+
+def _cf_get_pw_worker():
+    global _CF_PW_WORKER
+    with _CF_PW_LOCK:
+        worker = _CF_PW_WORKER
+        if worker is None or worker._retired or not worker._thread.is_alive():
+            worker = _TMPlaywrightWorker(
+                name='cf-playwright',
+                headless=True,
+                args=['--disable-blink-features=AutomationControlled'],
+                stealth=True,
+            )
+            _CF_PW_WORKER = worker
+        return worker
+
+
 def _tm_pw_shutdown():
-    global _TM_PW_WORKER
+    global _TM_PW_WORKER, _CF_PW_WORKER
+    cf = _CF_PW_WORKER
+    _CF_PW_WORKER = None
+    if cf is not None:
+        cf.retire()
+        cf._thread.join(timeout=5)
     with _TM_PW_LOCK:
         worker = _TM_PW_WORKER
         _TM_PW_WORKER = None
@@ -2998,19 +3024,27 @@ def _tm_pw_shutdown():
 atexit.register(_tm_pw_shutdown)
 
 
-def _tm_pw_fetch_html(url, wait_ms=2500, timeout=None):
+def _tm_pw_fetch_html(url, wait_ms=2500, timeout=None, cloudflare=False):
     """Obtiene HTML con Playwright reutilizando navegador/contexto (Cloudflare)."""
     if timeout is None:
         timeout = int(timeout_tienda('TiendaMagia') * 1000)
-    worker = _tm_get_pw_worker()
+    get_worker = _cf_get_pw_worker if cloudflare else _tm_get_pw_worker
+    lock = _CF_PW_LOCK if cloudflare else _TM_PW_LOCK
+    worker = get_worker()
     try:
         return worker.fetch(url, wait_ms, timeout)
     except Exception:
-        with _TM_PW_LOCK:
-            global _TM_PW_WORKER
-            if _TM_PW_WORKER is worker:
-                worker.retire()
-                _TM_PW_WORKER = None
+        with lock:
+            if cloudflare:
+                global _CF_PW_WORKER
+                if _CF_PW_WORKER is worker:
+                    worker.retire()
+                    _CF_PW_WORKER = None
+            else:
+                global _TM_PW_WORKER
+                if _TM_PW_WORKER is worker:
+                    worker.retire()
+                    _TM_PW_WORKER = None
         raise
 
 
@@ -3212,7 +3246,7 @@ def _buscar_en_sitio_magilandia(query):
         # Si bloquea al servidor (403/429), intentar con navegador real
         if isinstance(e, urllib.error.HTTPError) and e.code in (403, 429, 503):
             try:
-                html = _tm_pw_fetch_html(url, wait_ms=800, timeout=10000)
+                html = _tm_pw_fetch_html(url, wait_ms=1000, timeout=14000, cloudflare=True)
                 last_err = None
             except Exception as e2:
                 last_err = e2
