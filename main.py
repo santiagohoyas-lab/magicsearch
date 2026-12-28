@@ -229,6 +229,25 @@ async def progreso():
     return JSONResponse(_progreso)
 
 
+@app.get('/diag')
+async def diag():
+    import glob
+    cache = os.path.expanduser('~/.cache/ms-playwright')
+    log_path = os.path.join(BASE_DIR, '_pw_install.log')
+    log = ''
+    if os.path.exists(log_path):
+        try:
+            log = open(log_path, encoding='utf-8', errors='replace').read()[-1200:]
+        except Exception:
+            pass
+    return {
+        'version': 'v2-pw-diag',
+        'chromium': glob.glob(os.path.join(cache, 'chromium*')),
+        'install_intentado': getattr(scraper, '_PW_INSTALL_INTENTADO', None),
+        'install_log': log,
+    }
+
+
 @app.get('/health')
 async def health():
     return {'ok': True, 'version': 'v2-pw'}
