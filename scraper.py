@@ -31,7 +31,7 @@ CONFIG_TIENDAS = {
     'MagicaPlanet': {'timeout': 20},
     'CloseUpMagicShop': {'timeout': 20},
     'TiendaMagia': {'timeout': 20, 'retries': 1},
-    'Magilandia': {'timeout': 20},
+    'Magilandia': {'timeout': 12, 'retries': 0},
     'Wonderland Magic': {'timeout': 20},
     'Tienda Magia Tamariz': {'timeout': 20},
     'Ventamagia': {'timeout': 20},
@@ -2922,12 +2922,26 @@ def iniciar_instalacion_chromium():
     threading.Thread(target=_tarea, name='pw-install', daemon=True).start()
 
 
+def _chromium_disponible():
+    """Comprueba si el binario de Chromium ya está instalado y completo."""
+    import glob
+    cache = os.path.expanduser('~/.cache/ms-playwright')
+    for patron in ('chromium-*/chrome-linux64/chrome',
+                   'chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell'):
+        for ruta in glob.glob(os.path.join(cache, patron)):
+            if os.path.isfile(ruta) and os.access(ruta, os.X_OK):
+                return True
+    return False
+
+
 def _auto_instalar_chromium():
-    """Último recurso: instala Chromium de Playwright si falta en el servidor."""
+    """Instala Chromium de Playwright solo si no está ya disponible."""
     global _PW_INSTALL_INTENTADO
     if _PW_INSTALL_INTENTADO:
         return False
     _PW_INSTALL_INTENTADO = True
+    if _chromium_disponible():
+        return True
     import subprocess
     import sys
     log_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), '_pw_install.log')
@@ -3178,24 +3192,12 @@ def _buscar_en_sitio_magilandia(query):
     """Busca en Magilandia (PrestaShop + iqitsearch)."""
     query_encoded = urllib.parse.quote(query)
     url = f"https://www.magilandia.es/module/iqitsearch/searchiqit?s={query_encoded}"
-    headers = {
-        'User-Agent': ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) '
-                       'AppleWebKit/537.36 (KHTML, like Gecko) '
-                       'Chrome/126.0.0.0 Safari/537.36'),
-        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
-        'Accept-Language': 'es-ES,es;q=0.9,en;q=0.8',
-        'Accept-Encoding': 'identity',
-        'Upgrade-Insecure-Requests': '1',
-        'Sec-Fetch-Dest': 'document',
-        'Sec-Fetch-Mode': 'navigate',
-        'Sec-Fetch-Site': 'none',
-        'Sec-Fetch-User': '?1',
-    }
+    headers = _HEADERS_NAVEGADOR
     html = None
     last_err = None
     try:
         req = urllib.request.Request(url, headers=headers)
-        with urllib.request.urlopen(req, timeout=timeout_tienda('Magilandia')) as resp:
+        with urllib.request.urlopen(req, timeout=10) as resp:
             html = resp.read().decode('utf-8', errors='ignore')
     except Exception as e:
         last_err = e
