@@ -2884,12 +2884,39 @@ class _TMPlaywrightWorker:
             pass
 
 
+_PW_INSTALL_INTENTADO = False
+
+
+def _auto_instalar_chromium():
+    """Último recurso: instala Chromium de Playwright si falta en el servidor."""
+    global _PW_INSTALL_INTENTADO
+    if _PW_INSTALL_INTENTADO:
+        return False
+    _PW_INSTALL_INTENTADO = True
+    import subprocess
+    import sys
+    try:
+        subprocess.run([sys.executable, '-m', 'playwright', 'install', 'chromium'],
+                       check=True, timeout=240,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return True
+    except Exception:
+        return False
+
+
 def _tm_get_pw_worker():
     global _TM_PW_WORKER
     with _TM_PW_LOCK:
         worker = _TM_PW_WORKER
         if worker is None or worker._retired or not worker._thread.is_alive():
-            worker = _TMPlaywrightWorker()
+            try:
+                worker = _TMPlaywrightWorker()
+            except Exception as e:
+                low = str(e).lower()
+                if ("executable doesn't exist" in low or 'playwright install' in low) and _auto_instalar_chromium():
+                    worker = _TMPlaywrightWorker()
+                else:
+                    raise
             _TM_PW_WORKER = worker
         return worker
 
