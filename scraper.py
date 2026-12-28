@@ -3053,14 +3053,42 @@ def _es_libro_tiendamagia(url, nombre=''):
     return '/libro' in u or 'libro' in n
 
 
+_HEADERS_NAVEGADOR = {
+    'User-Agent': ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) '
+                   'AppleWebKit/537.36 (KHTML, like Gecko) '
+                   'Chrome/126.0.0.0 Safari/537.36'),
+    'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
+    'Accept-Language': 'es-ES,es;q=0.9,en;q=0.8',
+    'Accept-Encoding': 'identity',
+    'Upgrade-Insecure-Requests': '1',
+    'Sec-Fetch-Dest': 'document',
+    'Sec-Fetch-Mode': 'navigate',
+    'Sec-Fetch-Site': 'none',
+    'Sec-Fetch-User': '?1',
+}
+
+
 def _buscar_en_sitio_tiendamagia(query):
-    """Busca en TiendaMagia (PrestaShop + ambjolisearch) usando Playwright."""
+    """Busca en TiendaMagia (PrestaShop + ambjolisearch); Playwright solo si bloquea."""
     query_encoded = urllib.parse.quote(query)
     url = f"https://tiendamagia.com/es/module/ambjolisearch/jolisearch?s={query_encoded}"
+    html = None
     try:
-        html = _tm_pw_fetch_html(url)
-    except Exception as e:
-        return f"Error TiendaMagia: {e}"
+        req = urllib.request.Request(url, headers=_HEADERS_NAVEGADOR)
+        with urllib.request.urlopen(req, timeout=12) as resp:
+            html = resp.read().decode('utf-8', errors='ignore')
+        if 'just a moment' in html[:4000].lower() or 'cf-browser-verification' in html[:4000].lower():
+            html = None
+    except urllib.error.HTTPError as e:
+        if e.code not in (403, 429, 503):
+            return f"Error TiendaMagia: HTTP {e.code}"
+    except Exception:
+        pass
+    if html is None:
+        try:
+            html = _tm_pw_fetch_html(url, wait_ms=1200, timeout=12000)
+        except Exception as e:
+            return f"Error TiendaMagia: {e}"
 
     soup = BeautifulSoup(html, 'html.parser')
     items = soup.select('article.product-miniature, .js-product-miniature')
