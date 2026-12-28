@@ -269,9 +269,14 @@ def diag_mag():
         out['direct'] = {'error': f'{type(e).__name__}: {e}', 's': round(_t.monotonic()-t0, 2)}
     try:
         t0 = _t.monotonic()
-        html = scraper._tm_pw_fetch_html(url, wait_ms=600, timeout=9000)
+        from bs4 import BeautifulSoup
+        html = scraper._tm_pw_fetch_html(url, wait_ms=1500, timeout=12000)
+        soup = BeautifulSoup(html, 'html.parser')
+        items = soup.select('article.product-miniature, .js-product-miniature')
         out['pw'] = {'len': len(html), 's': round(_t.monotonic()-t0, 2),
-                     'title': 'just a moment' in html[:4000].lower()}
+                     'page_title': soup.title.get_text(strip=True) if soup.title else '',
+                     'items': len(items),
+                     'first': [i.get_text(' ', strip=True)[:120] for i in items[:3]]}
     except Exception as e:
         out['pw'] = {'error': f'{type(e).__name__}: {e}', 's': round(_t.monotonic()-t0, 2)}
     return out
