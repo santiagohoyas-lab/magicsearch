@@ -252,6 +252,31 @@ async def diag():
     }
 
 
+@app.get('/diag_mag')
+def diag_mag():
+    import time as _t, urllib.request, urllib.error
+    url = 'https://www.magilandia.es/module/iqitsearch/searchiqit?s=jose%20quesoyyo'
+    out = {}
+    try:
+        t0 = _t.monotonic()
+        req = urllib.request.Request(url, headers=scraper._HEADERS_NAVEGADOR)
+        with urllib.request.urlopen(req, timeout=12) as r:
+            b = r.read()
+            out['direct'] = {'status': r.status, 'len': len(b), 's': round(_t.monotonic()-t0, 2)}
+    except urllib.error.HTTPError as e:
+        out['direct'] = {'http': e.code, 's': round(_t.monotonic()-t0, 2)}
+    except Exception as e:
+        out['direct'] = {'error': f'{type(e).__name__}: {e}', 's': round(_t.monotonic()-t0, 2)}
+    try:
+        t0 = _t.monotonic()
+        html = scraper._tm_pw_fetch_html(url, wait_ms=600, timeout=9000)
+        out['pw'] = {'len': len(html), 's': round(_t.monotonic()-t0, 2),
+                     'title': 'just a moment' in html[:4000].lower()}
+    except Exception as e:
+        out['pw'] = {'error': f'{type(e).__name__}: {e}', 's': round(_t.monotonic()-t0, 2)}
+    return out
+
+
 @app.get('/diag_pw')
 def diag_pw():
     import time as _t
