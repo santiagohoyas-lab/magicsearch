@@ -249,7 +249,7 @@ async def diag():
 
 
 @app.get('/diag_pw')
-async def diag_pw():
+def diag_pw():
     import time as _t
     out = {}
     try:
