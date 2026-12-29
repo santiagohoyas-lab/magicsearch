@@ -319,7 +319,8 @@ _PALABRAS_VARIANTE = frozenset({
     'negro', 'negra', 'blanco', 'blanca', 'dorado', 'dorada', 'plateado',
     'plateada', 'amarillo', 'amarilla', 'rosa', 'morado', 'lila', 'naranja',
     'gris', 'dollar', 'dolar', 'dolares', 'euro', 'euros', 'junior', 'standard',
-    'mini', 'micro', 'jumbo', 'grande', 'pequeno', 'mediano', 'unidad',
+    'mini', 'micro', 'jumbo', 'grande', 'pequeno', 'mediano',
+    'seda', 'madera', 'plastico', 'metal', 'acrilico', 'aluminio', 'laton', 'cobre', 'cuero', 'tela', 'unidad',
     'unidades', 'par', 'pares', 'docena', 'dozen', 'cm', 'mm', 'pulgadas',
     'poker', 'salon', 'index', 'indice', 'fan', 'metal', 'plastico', 'madera',
     'cuero', 'seda', 'papel', 'gel',
@@ -519,12 +520,20 @@ def _cores_compatibles(tokens_a, formato_a, tokens_b, formato_b):
         return False
     jaccard = parejas / (len(u) + len(v) - parejas)
     if jaccard >= 0.65:
+        # Subconjunto puro: evitar fusionar "pañuelo" con "pañuelo de seda".
+        menor, mayor = (u, v) if len(u) <= len(v) else (v, u)
+        if parejas == len(menor) and len(menor) < len(mayor):
+            ratio = len(menor) / max(1, len(mayor))
+            if not (len(menor) >= 4 or ratio >= 0.85):
+                return False
         return True
-    # Subtítulos: solo si la parte común es suficientemente específica (>= 3 tokens)
+    # Subtítulos: solo si la parte común es suficientemente específica.
     menor, mayor = (u, v) if len(u) <= len(v) else (v, u)
-    if (len(menor) >= 3 and parejas >= len(menor)
-            and len(menor) / len(mayor) >= 0.45):
-        return True
+    if len(menor) >= 3 and parejas >= len(menor):
+        ratio = len(menor) / len(mayor)
+        # Evita fusionar variantes distintas (p. ej. "pañuelo" vs "pañuelo de seda")
+        if len(menor) >= 4 or ratio >= 0.85:
+            return True
     return False
 
 def _titulos_compatibles(tokens_a, formato_a, tit_a, tokens_b, formato_b, tit_b):
@@ -542,12 +551,18 @@ def _titulos_compatibles(tokens_a, formato_a, tit_a, tokens_b, formato_b, tit_b)
         return False
     palabras = corto.split()
     if len(palabras) >= 4 and len(corto) >= 20:
-        return True
+        u, v = set(tokens_a), set(tokens_b)
+        menor, mayor = (u, v) if len(u) <= len(v) else (v, u)
+        ratio = len(menor) / max(1, len(mayor))
+        if len(menor) >= 4 or ratio >= 0.85:
+            return True
     # Títulos cortos (ej. "La Única Reina"): solo si el núcleo corto es subconjunto
     u, v = set(tokens_a), set(tokens_b)
     menor, mayor = (u, v) if len(u) <= len(v) else (v, u)
     if len(palabras) >= 3 and len(corto) >= 12 and menor and menor <= mayor:
-        return True
+        ratio = len(menor) / max(1, len(mayor))
+        if len(menor) >= 4 or ratio >= 0.85:
+            return True
     return False
 
 def _prefijo_comun(a, b):
