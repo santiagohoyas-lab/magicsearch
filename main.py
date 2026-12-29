@@ -271,7 +271,8 @@ def _mensaje_error_amigable(tienda, msg):
     low = m.lower()
     if '403' in low or 'forbidden' in low:
         return f'{tienda}: la tienda bloqueó el acceso desde el servidor (403). Prueba de nuevo más tarde o selecciona menos tiendas.'
-    if "executable doesn't exist" in low or 'playwright install' in low:
+    if ("executable doesn't exist" in low or 'playwright install' in low
+            or 'etxtbsy' in low or 'tardó demasiado en iniciar' in low):
         return f'{tienda}: Chromium se está instalando en el servidor. Prueba de nuevo en un minuto.'
     if 'timed out' in low or 'timeout' in low or 'tardó demasiado' in low:
         return f'{tienda}: no respondió a tiempo. Puedes usar «Búsqueda rápida» (modo experto) o probar de nuevo.'

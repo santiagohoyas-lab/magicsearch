@@ -2988,10 +2988,10 @@ _CF_PW_WORKER = None
 
 
 def _esperar_instalacion_chromium():
-    """Espera a que termine la instalación en curso antes de lanzar Chromium."""
+    """Espera brevemente a que termine la instalación en curso de Chromium."""
     hilo = _PW_INSTALL_THREAD
     if hilo is not None and hilo.is_alive():
-        hilo.join(timeout=300)
+        hilo.join(timeout=15)
 
 
 def _cf_get_pw_worker():
@@ -3059,12 +3059,17 @@ _VI_PW_WORKER = None
 
 def _vi_get_pw_worker():
     global _VI_PW_WORKER
+    _esperar_instalacion_chromium()
     with _VI_PW_LOCK:
         worker = _VI_PW_WORKER
         if worker is None or worker._retired or not worker._thread.is_alive():
+            # En Linux sin X server (Render) Chromium debe abrirse en headless;
+            # en Windows se mantiene visible fuera de pantalla para burlar Cloudflare.
+            import sys
+            headless = (not sys.platform.startswith('win')) and not os.environ.get('DISPLAY')
             worker = _TMPlaywrightWorker(
                 name='vi-playwright',
-                headless=False,  # Cloudflare rechaza headless en este sitio
+                headless=headless,
                 args=['--disable-blink-features=AutomationControlled',
                       '--window-position=-32000,-32000',
                       '--window-size=1366,768'],
