@@ -126,31 +126,20 @@
 
     async function ping() {
       tries++;
+      // no-cors: basta con que Render responda (aunque sea opaco) para saber que despertó.
+      // Evita el doble tiempo de espera del intento CORS + no-cors en serie.
       try {
-        const r = await fetch(HEALTH_URL, { cache: 'no-store', mode: 'cors' });
-        if (r.ok) {
-          done = true;
-          card.classList.add('ok');
-          badgeEl.textContent = 'Servidor listo';
-          statusEl.textContent = '¡Listo! Entrando en MagicSearch…';
-          hintEl.textContent = 'Redirigiendo a la aplicación.';
-          setTimeout(() => { window.location.href = APP_URL; }, 700);
-          return true;
-        }
+        await fetch(HEALTH_URL, { cache: 'no-store', mode: 'no-cors' });
+        done = true;
+        card.classList.add('ok');
+        badgeEl.textContent = 'Servidor listo';
+        statusEl.textContent = '¡Listo! Entrando en MagicSearch…';
+        hintEl.textContent = 'Redirigiendo a la aplicación.';
+        setTimeout(() => { window.location.href = APP_URL; }, 700);
+        return true;
       } catch (e) {
-        // Puede fallar por CORS o porque aún está arrancando; probamos modo no-cors.
-        try {
-          await fetch(HEALTH_URL, { cache: 'no-store', mode: 'no-cors' });
-          done = true;
-          card.classList.add('ok');
-          badgeEl.textContent = 'Servidor listo';
-          statusEl.textContent = '¡Listo! Entrando en MagicSearch…';
-          hintEl.textContent = 'Redirigiendo a la aplicación.';
-          setTimeout(() => { window.location.href = APP_URL; }, 700);
-          return true;
-        } catch (_) {}
+        return false;
       }
-      return false;
     }
 
     async function loop() {
