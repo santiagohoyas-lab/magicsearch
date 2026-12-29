@@ -3318,6 +3318,37 @@ def buscar_productos_tiendamagia(query):
     return finales
 
 
+_MAGILANDIA_CATALOGO = None
+
+
+def _cargar_catalogo_magilandia():
+    """Carga el catálogo local de Magilandia (generado desde su sitemap)."""
+    global _MAGILANDIA_CATALOGO
+    if _MAGILANDIA_CATALOGO is not None:
+        return _MAGILANDIA_CATALOGO
+    ruta = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                        'magilandia_products_cache.json')
+    if not os.path.exists(ruta):
+        return None
+    try:
+        with open(ruta, 'r', encoding='utf-8') as f:
+            datos = json.load(f)
+        _MAGILANDIA_CATALOGO = datos if isinstance(datos, list) else None
+    except Exception:
+        _MAGILANDIA_CATALOGO = None
+    return _MAGILANDIA_CATALOGO
+
+
+def producto_magilandia_por_url(url):
+    """Devuelve la ficha local de un producto de Magilandia por su URL."""
+    cat = _cargar_catalogo_magilandia() or []
+    objetivo = (url or '').strip().rstrip('/').lower()
+    for p in cat:
+        if (p.get('url') or '').strip().rstrip('/').lower() == objetivo:
+            return p
+    return None
+
+
 def _es_libro_magilandia(url, nombre=''):
     u = (url or '').lower()
     n = (nombre or '').lower()
@@ -3437,8 +3468,23 @@ def _buscar_en_sitio_magilandia(query):
 
 
 def buscar_productos_magilandia(query):
-    """Busca en Magilandia por título y, solo para libros, por autor."""
+    """Busca en Magilandia por título y, solo para libros, por autor.
+
+    Usa el catálogo local cuando está disponible: evita depender de Chromium
+    ni de la IP de Render (bloqueada por Cloudflare) y responde al instante.
+    """
     from concurrent.futures import ThreadPoolExecutor
+
+    termino = _normalizar(query)
+    catalogo = _cargar_catalogo_magilandia()
+    if catalogo:
+        if not termino:
+            return list(catalogo)
+        return [p for p in catalogo
+                if _coincide_producto(termino,
+                                      p.get('titulo_completo') or p.get('nombre', ''),
+                                      p.get('autores', ''),
+                                      p.get('es_libro'))]
 
     resultados_sitio = _buscar_en_sitio_magilandia(query)
     if isinstance(resultados_sitio, str):
@@ -5228,6 +5274,16 @@ def _obtener_detalles_producto_uncached(url):
         elif 'vanishingincmagic.co.uk' in url:
             html = _vi_pw_fetch_html(url, wait_ms=1800,
                                      timeout=int(timeout_tienda('Vanishing Inc.') * 1000))
+            soup = BeautifulSoup(html, 'html.parser')
+        elif 'magilandia.es' in url:
+            local = producto_magilandia_por_url(url)
+            if local:
+                return {'titulo': local.get('nombre', ''),
+                        'precio': local.get('precio', ''),
+                        'imagen': local.get('imagen', ''),
+                        'stock': local.get('stock', ''),
+                        'autores': local.get('autores', '')}
+            html = _curl_cffi_get(_url_segura(url), timeout=10) or ''
             soup = BeautifulSoup(html, 'html.parser')
         elif 'tiendamagia.com' in url:
             html = _tm_fetch_html(_url_segura(url))
