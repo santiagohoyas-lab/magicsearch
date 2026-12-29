@@ -13,6 +13,7 @@ from fastapi.templating import Jinja2Templates
 
 import scraper
 scraper.iniciar_instalacion_chromium()
+scraper._lanzar_sync_catalogo_magilandia()
 from scraper import (BUSCADORES_TIENDAS, buscar_en_tienda, config_tienda,
                      estado_ultima_busqueda, obtener_detalles_producto,
                      reiniciar_estado_busqueda)

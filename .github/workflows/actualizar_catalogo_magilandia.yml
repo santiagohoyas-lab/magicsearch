@@ -1,0 +1,61 @@
+name: Actualizar catálogo de Magilandia
+
+on:
+  schedule:
+    # Lunes 06:00 UTC (07:00/08:00 en España)
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: catalogo-magilandia
+  cancel-in-progress: false
+
+jobs:
+  actualizar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout del repositorio
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Preparar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Instalar dependencias
+        run: pip install -r requirements.txt
+
+      - name: Regenerar catálogo desde el sitemap de Magilandia
+        run: python actualizar_magilandia_catalogo.py
+
+      - name: Validar catálogo
+        run: |
+          python - <<'PY'
+          import json
+          with open('magilandia_products_cache.json', encoding='utf-8') as f:
+              datos = json.load(f)
+          assert isinstance(datos, list) and len(datos) >= 1000, f'Catálogo incompleto: {len(datos)} productos'
+          assert all(p.get('url') and p.get('nombre') for p in datos), 'Fichas inválidas'
+          print(f'Catálogo válido: {len(datos)} productos')
+          PY
+
+      - name: Publicar en la rama catalogo (sin redesplegar Render)
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          cp magilandia_products_cache.json "$RUNNER_TEMP/magilandia_nuevo.json"
+          git fetch origin catalogo:catalogo || true
+          git checkout -B catalogo origin/main
+          cp "$RUNNER_TEMP/magilandia_nuevo.json" magilandia_products_cache.json
+          git add magilandia_products_cache.json
+          if git diff --cached --quiet; then
+            echo "Sin cambios en precios ni stock; no se publica nada."
+          else
+            git commit -m "Actualizar catálogo de Magilandia $(date -u +%Y-%m-%d)"
+            git push --force-with-lease origin catalogo
+          fi
