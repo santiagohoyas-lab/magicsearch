@@ -39,9 +39,10 @@ jobs:
           import json
           with open('magilandia_products_cache.json', encoding='utf-8') as f:
               datos = json.load(f)
-          assert isinstance(datos, list) and len(datos) >= 1000, f'Catálogo incompleto: {len(datos)} productos'
-          assert all(p.get('url') and p.get('nombre') for p in datos), 'Fichas inválidas'
-          print(f'Catálogo válido: {len(datos)} productos')
+          productos = datos if isinstance(datos, list) else datos.get('products', [])
+          assert isinstance(productos, list) and len(productos) >= 1000, f'Catálogo incompleto: {len(productos)} productos'
+          assert all(p.get('url') and p.get('nombre') for p in productos), 'Fichas inválidas'
+          print(f'Catálogo válido: {len(productos)} productos')
           PY
 
       - name: Publicar en la rama catalogo (sin redesplegar Render)

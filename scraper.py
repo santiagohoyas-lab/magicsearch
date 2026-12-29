@@ -3318,6 +3318,7 @@ def buscar_productos_tiendamagia(query):
 _MAGILANDIA_CATALOGO = None
 _MAGILANDIA_MTIME = 0
 _MAGILANDIA_SYNC_TS = 0
+_MAGILANDIA_UPDATED_AT = ''
 _MAGILANDIA_RAW_URL = ('https://raw.githubusercontent.com/santiagohoyas-lab/magicsearch/'
                        'catalogo/magilandia_products_cache.json')
 
@@ -3329,7 +3330,7 @@ def _ruta_catalogo_magilandia():
 
 def _cargar_catalogo_magilandia():
     """Carga el catálogo local de Magilandia (generado desde su sitemap)."""
-    global _MAGILANDIA_CATALOGO, _MAGILANDIA_MTIME
+    global _MAGILANDIA_CATALOGO, _MAGILANDIA_MTIME, _MAGILANDIA_UPDATED_AT
     ruta = _ruta_catalogo_magilandia()
     try:
         mtime = os.path.getmtime(ruta)
@@ -3340,11 +3341,25 @@ def _cargar_catalogo_magilandia():
     try:
         with open(ruta, 'r', encoding='utf-8') as f:
             datos = json.load(f)
-        _MAGILANDIA_CATALOGO = datos if isinstance(datos, list) else None
+        if isinstance(datos, list):
+            _MAGILANDIA_CATALOGO = datos
+            _MAGILANDIA_UPDATED_AT = ''
+        elif isinstance(datos, dict) and isinstance(datos.get('products'), list):
+            _MAGILANDIA_CATALOGO = datos['products']
+            _MAGILANDIA_UPDATED_AT = str(datos.get('updated_at') or '')
+        else:
+            _MAGILANDIA_CATALOGO = None
+            _MAGILANDIA_UPDATED_AT = ''
         _MAGILANDIA_MTIME = mtime
     except Exception:
         _MAGILANDIA_CATALOGO = None
+        _MAGILANDIA_UPDATED_AT = ''
     return _MAGILANDIA_CATALOGO
+
+
+def info_catalogo_magilandia():
+    cat = _cargar_catalogo_magilandia() or []
+    return {'productos': len(cat), 'updated_at': _MAGILANDIA_UPDATED_AT}
 
 
 def _sincronizar_catalogo_magilandia():
@@ -3364,7 +3379,8 @@ def _sincronizar_catalogo_magilandia():
         with urllib.request.urlopen(req, timeout=6) as resp:
             datos = resp.read()
         parsed = json.loads(datos.decode('utf-8'))
-        if not isinstance(parsed, list) or len(parsed) < 1000:
+        productos = parsed if isinstance(parsed, list) else (parsed.get('products') if isinstance(parsed, dict) else None)
+        if not isinstance(productos, list) or len(productos) < 1000:
             return
         actual = open(ruta, 'rb').read() if os.path.exists(ruta) else b''
         if datos.strip() == actual.strip():
@@ -3375,6 +3391,7 @@ def _sincronizar_catalogo_magilandia():
         os.replace(tmp, ruta)
         _MAGILANDIA_CATALOGO = None
         _MAGILANDIA_MTIME = 0
+        _MAGILANDIA_UPDATED_AT = ''
     except Exception:
         pass
 

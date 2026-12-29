@@ -110,8 +110,14 @@ def main():
             if i % 200 == 0:
                 print(f'  {i}/{len(urls)} ({round(time.time() - t0, 1)} s)', flush=True)
     productos.sort(key=lambda p: p['nombre'].lower())
+    payload = {
+        'updated_at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
+        'source': 'magilandia.es sitemap',
+        'count': len(productos),
+        'products': productos,
+    }
     with open(OUT, 'w', encoding='utf-8') as f:
-        json.dump(productos, f, ensure_ascii=False, separators=(',', ':'))
+        json.dump(payload, f, ensure_ascii=False, separators=(',', ':'))
     print(f'Guardados {len(productos)} productos ({fallos} fallos) en {OUT} '
           f'en {round(time.time() - t0, 1)} s, {os.path.getsize(OUT) // 1024} KiB', flush=True)
 

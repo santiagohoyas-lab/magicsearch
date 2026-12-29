@@ -434,6 +434,22 @@ function msCargarPrefs() {
     }
   } catch(e) {}
 }
+async function copiarEnlaceBusqueda(btn) {
+  const url = window.location.href;
+  try {
+    await navigator.clipboard.writeText(url);
+  } catch (e) {
+    const ta = document.createElement('textarea');
+    ta.value = url; document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); } catch(_) {}
+    document.body.removeChild(ta);
+  }
+  if (btn) {
+    const old = btn.textContent;
+    btn.textContent = '✅ Enlace copiado';
+    setTimeout(() => { btn.textContent = old; }, 1800);
+  }
+}
 function resetFilters() {
   try { localStorage.removeItem(MS_PREFS_KEY); } catch(e) {}
   document.querySelectorAll('.store-check').forEach(cb => { cb.checked = cb.dataset.pais === 'España'; });

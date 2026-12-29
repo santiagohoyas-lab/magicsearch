@@ -16,6 +16,12 @@
           {% endif %}
         </p>
       </div>
+      <div class="flex items-center gap-2">
+        <button type="button" id="btn-copy-link" onclick="copiarEnlaceBusqueda(this)"
+                class="px-3 py-2 rounded-lg bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-sm font-medium">
+          🔗 Copiar enlace
+        </button>
+      </div>
     </div>
 
     <details class="mt-4">
@@ -34,6 +40,8 @@
             {% elif r.estado == 'cache' %}<span class="text-blue-600 font-medium">⚡ {{ r.tienda }}</span>
             {% else %}<span class="text-amber-600 font-medium">⚠️ {{ r.tienda }}</span>{% endif %}
             <span class="text-slate-500 ml-2">{{ r.n }} resultado(s){% if r.segundos %} · {{ r.segundos }} s{% endif %}{% if r.intentos and r.intentos>1 %} · {{ r.intentos }} intentos{% endif %}{% if r.mostrados is not none and r.mostrados != r.n %} · mostrando {{ r.mostrados }}{% endif %}</span>
+            {% if r.fuente %}<span class="ml-2 px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-xs">{{ r.fuente }}</span>{% endif %}
+            {% if r.actualizado %}<span class="text-slate-400 text-xs ml-1">· actualizado {{ r.actualizado[:10] }}</span>{% endif %}
             {% if r.msg %}<div class="text-xs text-amber-700 mt-1">{{ r.msg }}</div>{% endif %}
           </div>
           {% if r.n and r.mostrados is not none and r.mostrados < r.n %}

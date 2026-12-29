@@ -483,7 +483,7 @@ def buscar(request: Request,
                     limite_por_tienda[nombre] = lim
                     mostrados = cached[:lim] if lim > 0 else cached
                     resultados.extend(mostrados)
-                    resumen.append({'tienda': nombre, 'n': len(cached), 'mostrados': len(mostrados), 'estado': 'cache'})
+                    resumen.append({'tienda': nombre, 'n': len(cached), 'mostrados': len(mostrados), 'estado': 'cache', 'fuente': 'Caché'})
                     continue
             pendientes.append((nombre, _fn))
 
@@ -515,8 +515,19 @@ def buscar(request: Request,
                             limite_por_tienda[nombre] = lim
                             mostrados = res[:lim] if lim > 0 else res
                             resultados.extend(mostrados)
-                            resumen.append({'tienda': nombre, 'n': len(res), 'mostrados': len(mostrados), 'estado': 'ok',
-                                            'segundos': info_tienda.get('segundos'), 'intentos': info_tienda.get('intentos')})
+                            item = {'tienda': nombre, 'n': len(res), 'mostrados': len(mostrados), 'estado': 'ok',
+                                    'segundos': info_tienda.get('segundos'), 'intentos': info_tienda.get('intentos')}
+                            if nombre == 'Magilandia':
+                                info_cat = scraper.info_catalogo_magilandia()
+                                item['fuente'] = 'Catálogo local'
+                                item['actualizado'] = info_cat.get('updated_at') or ''
+                            elif nombre == 'Magos Artesanos':
+                                item['fuente'] = 'Catálogo local'
+                            elif nombre == 'Vanishing Inc.':
+                                item['fuente'] = 'En vivo (API)'
+                            else:
+                                item['fuente'] = 'En vivo'
+                            resumen.append(item)
                         else:
                             resumen.append({'tienda': nombre, 'n': 0, 'mostrados': 0, 'estado': 'error',
                                             'msg': _mensaje_error_amigable(nombre, res), 'segundos': info_tienda.get('segundos'), 'intentos': info_tienda.get('intentos')})
