@@ -54,7 +54,7 @@ _estado = {
     'limite_por_tienda': {},
     'orden_tiendas': [],
 }
-_progreso = {'total': 0, 'completadas': 0, 'quedan': 0, 'ultima': '', 'activo': False, 'query': ''}
+_progreso = {'total': 0, 'completadas': 0, 'quedan': 0, 'ultima': '', 'activo': False, 'query': '', 'detalle': []}
 
 
 def _load_json(path, default):
@@ -280,7 +280,7 @@ def _mensaje_error_amigable(tienda, msg):
 
 
 @app.post('/buscar', response_class=HTMLResponse)
-async def buscar(request: Request,
+def buscar(request: Request,
                  q: str = Form(''),
                  tiendas: List[str] = Form(default=[]),
                  solo_stock: Optional[str] = Form(default=None),
@@ -368,6 +368,7 @@ async def buscar(request: Request,
             'total': len(pendientes), 'completadas': 0,
             'quedan': len(pendientes), 'ultima': '', 'activo': bool(pendientes),
             'query': query,
+            'detalle': [{'tienda': n, 'estado': 'pendiente'} for n, _ in pendientes],
         })
         if pendientes:
             max_workers = min(8, max(1, len(pendientes)))
@@ -397,6 +398,14 @@ async def buscar(request: Request,
                         else:
                             resumen.append({'tienda': nombre, 'n': 0, 'mostrados': 0, 'estado': 'error',
                                             'msg': _mensaje_error_amigable(nombre, res), 'segundos': info_tienda.get('segundos'), 'intentos': info_tienda.get('intentos')})
+                        for d in _progreso['detalle']:
+                            if d['tienda'] == nombre:
+                                d['estado'] = 'ok' if isinstance(res, list) else 'error'
+                                if isinstance(res, list):
+                                    d['n'] = len(res)
+                                else:
+                                    d['msg'] = _mensaje_error_amigable(nombre, res)
+                                break
                         _progreso['completadas'] += 1
                         _progreso['quedan'] = max(0, _progreso['total'] - _progreso['completadas'])
                         _progreso['ultima'] = nombre
@@ -410,8 +419,13 @@ async def buscar(request: Request,
                     fut.cancel()
                     resumen.append({'tienda': nombre, 'n': 0, 'mostrados': 0, 'estado': 'error',
                                     'msg': f'Tardó demasiado (>{deadline}s). Prueba modo rápido o busca solo esta tienda.'})
+                    for d in _progreso['detalle']:
+                        if d['tienda'] == nombre:
+                            d['estado'] = 'timeout'
+                            break
                     _progreso['completadas'] += 1
                 _progreso['quedan'] = 0
+                _progreso['completadas'] = _progreso['total']
                 _progreso['activo'] = False
             finally:
                 ex.shutdown(wait=False, cancel_futures=True)

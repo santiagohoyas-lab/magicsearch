@@ -222,15 +222,38 @@
             <span class="font-semibold text-indigo-700">Resultados</span>
             <span id="results-toolbar-q" class="truncate"></span>
           </div>
-          <button type="button" onclick="volverABusqueda()" class="shrink-0 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition">
-            ← Volver a búsqueda
-          </button>
+          <div class="flex items-center gap-2 shrink-0">
+            <button type="button" onclick="abrirProgreso()" class="px-3 py-2 rounded-xl bg-white border border-indigo-200 text-indigo-700 hover:bg-indigo-50 text-sm font-semibold transition">
+              📊 Progreso de búsqueda
+            </button>
+            <button type="button" onclick="volverABusqueda()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition">
+              ← Volver a búsqueda
+            </button>
+          </div>
         </div>
         <div id="results">
           {% include 'partials/results.html' %}
         </div>
       </section>
     </main>
+  </div>
+
+  <!-- Modal progreso -->
+  <div id="progress-modal" class="hidden fixed inset-0 bg-black/50 z-50 p-4 overflow-auto" onclick="if(event.target===this) cerrarProgreso()">
+    <div class="max-w-xl mx-auto bg-white rounded-2xl shadow-xl my-8">
+      <div class="flex justify-between items-center p-4 border-b">
+        <h3 class="font-bold text-lg">📊 Progreso de búsqueda</h3>
+        <button onclick="cerrarProgreso()" class="text-slate-500 hover:text-slate-800 text-2xl leading-none">&times;</button>
+      </div>
+      <div class="p-4">
+        <div id="prog-counter" class="text-base font-semibold text-indigo-700">Sin búsqueda en curso</div>
+        <div class="mt-2 h-2.5 w-full bg-slate-100 rounded-full overflow-hidden">
+          <div id="prog-bar" class="h-full bg-indigo-600 rounded-full transition-all duration-500" style="width:0%"></div>
+        </div>
+        <div id="prog-last" class="text-xs text-slate-500 mt-1"></div>
+        <div id="prog-list" class="mt-4 space-y-1.5 max-h-72 overflow-auto text-sm"></div>
+      </div>
+    </div>
   </div>
 
   <!-- Modal detalle -->
@@ -400,6 +423,38 @@ document.addEventListener('DOMContentLoaded', () => { aplicarModoUI(); actualiza
 
 let __msXhr = null;
 let __msProgreso = null;
+let __msProgresoModal = null;
+function textoProgreso(p) {
+  if (p.total > 0) {
+    return p.quedan > 0
+      ? `Quedan ${p.quedan} de ${p.total} tiendas por buscar`
+      : `Completadas ${p.completadas} de ${p.total} tiendas`;
+  }
+  return 'Preparando resultados...';
+}
+function pintarProgresoModal(p) {
+  const counter = document.getElementById('prog-counter');
+  const bar = document.getElementById('prog-bar');
+  const last = document.getElementById('prog-last');
+  const list = document.getElementById('prog-list');
+  if (!counter) return;
+  counter.textContent = p.total > 0 ? textoProgreso(p) : 'Sin búsqueda en curso';
+  if (bar) bar.style.width = (p.total > 0 ? Math.round(100 * p.completadas / p.total) : 0) + '%';
+  if (last) last.textContent = p.total > 0
+    ? (p.activo ? (p.ultima ? `Última consultada: ${p.ultima}` : 'Consultando tiendas en paralelo...') : 'Búsqueda finalizada')
+    : '';
+  if (list) {
+    const detalle = Array.isArray(p.detalle) ? p.detalle : [];
+    list.innerHTML = detalle.map(d => {
+      const icono = d.estado === 'ok' ? '✅' : (d.estado === 'pendiente' ? '⏳' : '⚠️');
+      const info = d.estado === 'ok' ? `${d.n || 0} resultado(s)`
+        : (d.estado === 'pendiente' ? 'Buscando...' : (d.msg || 'Sin resultados'));
+      return `<div class="flex items-start gap-2 px-2 py-1 rounded-lg bg-slate-50">
+        <span>${icono}</span><span class="font-medium shrink-0">${d.tienda}</span>
+        <span class="text-slate-500 text-xs truncate">${info}</span></div>`;
+    }).join('');
+  }
+}
 function actualizarProgreso() {
   fetch('/progreso', {cache: 'no-store'})
     .then(r => r.ok ? r.json() : null)
@@ -409,9 +464,7 @@ function actualizarProgreso() {
       const bar = document.getElementById('loading-bar');
       const last = document.getElementById('loading-last');
       if (p.total > 0) {
-        if (counter) counter.textContent = p.quedan > 0
-          ? `Quedan ${p.quedan} de ${p.total} tiendas por buscar`
-          : `Completadas ${p.completadas} de ${p.total} tiendas`;
+        if (counter) counter.textContent = textoProgreso(p);
         if (bar) bar.style.width = Math.round(100 * p.completadas / p.total) + '%';
         if (last) last.textContent = p.ultima ? `Última consultada: ${p.ultima}` : 'Consultando tiendas en paralelo...';
       } else {
@@ -419,8 +472,23 @@ function actualizarProgreso() {
         if (bar) bar.style.width = '12%';
         if (last) last.textContent = '';
       }
+      const modal = document.getElementById('progress-modal');
+      if (modal && !modal.classList.contains('hidden')) pintarProgresoModal(p);
     })
     .catch(() => {});
+}
+function abrirProgreso() {
+  const modal = document.getElementById('progress-modal');
+  if (!modal) return;
+  modal.classList.remove('hidden');
+  actualizarProgreso();
+  if (__msProgresoModal) clearInterval(__msProgresoModal);
+  __msProgresoModal = setInterval(actualizarProgreso, 1000);
+}
+function cerrarProgreso() {
+  const modal = document.getElementById('progress-modal');
+  if (modal) modal.classList.add('hidden');
+  if (__msProgresoModal) { clearInterval(__msProgresoModal); __msProgresoModal = null; }
 }
 function iniciarProgreso() {
   detenerProgreso();
