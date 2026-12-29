@@ -268,6 +268,9 @@ def _reconstruir_resultados():
 
 def _mensaje_error_amigable(tienda, msg):
     m = str(msg)
+    pref = f'error {tienda.lower()}: '
+    while m.lower().startswith(pref):
+        m = m[len(pref):]
     low = m.lower()
     if '403' in low or 'forbidden' in low:
         return f'{tienda}: la tienda bloqueó el acceso desde el servidor (403). Prueba de nuevo más tarde o selecciona menos tiendas.'
