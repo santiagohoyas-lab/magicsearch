@@ -16,8 +16,7 @@ from scraper import (BUSCADORES_TIENDAS, buscar_en_tienda, config_tienda,
                      reiniciar_estado_busqueda)
 from core import (TIPOS_PRODUCTO, ORDENES, VISTAS, GBP_A_EUR_DEFECTO,
                   agrupar_productos, deduplicar_ofertas, es_en_stock,
-                  fav_key,
-                  filtrar_productos, gbp_a_eur, ordenar_productos, precio_eur_aprox,
+                                filtrar_productos, gbp_a_eur, ordenar_productos, precio_eur_aprox,
                   precio_num, tipo_producto)
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -145,7 +144,6 @@ def prefs_default():
         'filtro_tiendas': list(PAISES_TIENDAS.get('España', [])),
         'filtro_solo_stock': False,
         'ocultar_sin_precio': False,
-        'solo_favoritos': False,
         'filtro_orden': ORDENES[0],
         'filtro_vista': VISTAS[0],
         'filtro_precio_min': 0.0,
@@ -156,7 +154,6 @@ def prefs_default():
         'max_por_tienda': 0,
         'filtro_tipo': 'Todos',
         'historial_busquedas': [],
-        'favoritos': [],
     }
 
 
@@ -170,8 +167,6 @@ def obtener_prefs():
     p['filtro_tiendas'] = [t for t in (p.get('filtro_tiendas') or []) if t in TIENDAS]
     if not isinstance(p.get('historial_busquedas'), list):
         p['historial_busquedas'] = []
-    if not isinstance(p.get('favoritos'), list):
-        p['favoritos'] = []
     return p
 
 
@@ -235,7 +230,6 @@ async def health():
 
 
 def _filtrar_y_preparar(productos, prefs, gbp_rate):
-    favoritos = set(prefs.get('favoritos') or [])
     tiendas_sel = [t for t in (prefs.get('filtro_tiendas') or []) if t in TIENDAS]
     filtrados = filtrar_productos(
         productos,
@@ -245,8 +239,6 @@ def _filtrar_y_preparar(productos, prefs, gbp_rate):
         precio_max=float(prefs.get('filtro_precio_max') or 0),
         tipo=prefs.get('filtro_tipo') or 'Todos',
         ocultar_sin_precio=bool(prefs.get('ocultar_sin_precio')),
-        solo_favoritos=bool(prefs.get('solo_favoritos')),
-        favoritos=favoritos,
         gbp_rate=gbp_rate,
     )
     filtrados = ordenar_productos(filtrados, prefs.get('filtro_orden') or ORDENES[0], gbp_rate)
@@ -255,7 +247,6 @@ def _filtrar_y_preparar(productos, prefs, gbp_rate):
     for p in filtrados:
         p['pais'] = TIENDA_PAIS.get(p.get('tienda',''), '')
         p['precio_eur'] = precio_eur_aprox(p.get('precio',''), gbp_rate)
-        p['es_favorito'] = fav_key(p) in favoritos
         p['tipo'] = tipo_producto(p)
     return filtrados
 
@@ -293,7 +284,6 @@ async def buscar(request: Request,
                  tiendas: List[str] = Form(default=[]),
                  solo_stock: Optional[str] = Form(default=None),
                  ocultar_sin_precio: Optional[str] = Form(default=None),
-                 solo_favoritos: Optional[str] = Form(default=None),
                  tipo: str = Form('Todos'),
                  precio_min: float = Form(0.0),
                  precio_max: float = Form(0.0),
@@ -309,7 +299,6 @@ async def buscar(request: Request,
         'filtro_tiendas': [t for t in tiendas if t in TIENDAS],
         'filtro_solo_stock': bool(solo_stock),
         'ocultar_sin_precio': bool(ocultar_sin_precio),
-        'solo_favoritos': bool(solo_favoritos),
         'filtro_tipo': tipo if tipo in TIPOS_PRODUCTO else 'Todos',
         'filtro_precio_min': float(precio_min or 0),
         'filtro_precio_max': float(precio_max or 0),
@@ -452,7 +441,6 @@ async def buscar(request: Request,
         for p in g:
             p['pais'] = TIENDA_PAIS.get(p.get('tienda',''), '')
             p['precio_eur'] = precio_eur_aprox(p.get('precio',''), rate)
-            p['es_favorito'] = fav_key(p) in set(prefs.get('favoritos') or [])
             gg.append(p)
         grupos_out.append(gg)
 
@@ -500,30 +488,12 @@ async def mas_tienda(request: Request, tienda: str = Form(...), modo: str = Form
         for p in g:
             p['pais'] = TIENDA_PAIS.get(p.get('tienda',''), '')
             p['precio_eur'] = precio_eur_aprox(p.get('precio',''), rate)
-            p['es_favorito'] = fav_key(p) in set(prefs.get('favoritos') or [])
             gg.append(p)
         grupos_out.append(gg)
     return templates.TemplateResponse(request, 'partials/results.html', _context(
         request, resultados=filtrados, grupos=grupos_out, resumen=_estado.get('resumen', []),
         query=_estado.get('query',''), total=len(resultados), total_filtrado=len(filtrados), error=None,
     ))
-
-
-@app.post('/favorito', response_class=HTMLResponse)
-async def favorito(request: Request, tienda: str = Form(''), url: str = Form(''), nombre: str = Form('')):
-    prefs = obtener_prefs()
-    favs = list(prefs.get('favoritos') or [])
-    k = (tienda + '||' + (url or nombre)).strip().lower()
-    if k in favs:
-        favs = [x for x in favs if x != k]
-        es_fav = False
-    else:
-        favs.append(k)
-        es_fav = True
-    prefs['favoritos'] = favs[:500]
-    guardar_prefs(prefs)
-    # devolver botón
-    return HTMLResponse(f"""<button class="fav-btn {'on' if es_fav else ''}" hx-post="/favorito" hx-vals='{{"tienda":"{tienda}","url":"{url.replace("'",'%27')}","nombre":"{nombre.replace('"','&quot;')}"}}' hx-swap="outerHTML" title="Favorito">{'★' if es_fav else '☆'}</button>""")
 
 
 @app.get('/detalle', response_class=HTMLResponse)

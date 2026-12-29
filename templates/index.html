@@ -157,7 +157,6 @@
           <div class="grid grid-cols-2 gap-3">
             <label class="flex items-center gap-2 text-sm col-span-2"><input type="checkbox" name="solo_stock" value="1" class="rounded" {% if prefs.filtro_solo_stock %}checked{% endif %}> Solo en stock</label>
             <label class="flex items-center gap-2 text-sm col-span-2"><input type="checkbox" name="ocultar_sin_precio" value="1" class="rounded" {% if prefs.ocultar_sin_precio %}checked{% endif %}> Ocultar sin precio (Consultar)</label>
-            <label class="flex items-center gap-2 text-sm col-span-2"><input type="checkbox" name="solo_favoritos" value="1" class="rounded" {% if prefs.solo_favoritos %}checked{% endif %}> Solo favoritos ⭐</label>
           </div>
 
           <div id="tipo-block" class="expert-only hidden">
@@ -337,7 +336,6 @@ function resetFilters() {
   const f = document.getElementById('search-form');
   f.querySelector('[name=solo_stock]').checked = false;
   f.querySelector('[name=ocultar_sin_precio]').checked = false;
-  f.querySelector('[name=solo_favoritos]').checked = false;
   f.querySelector('[name=tipo]').value = 'Todos';
   f.querySelector('[name=precio_min]').value = 0;
   f.querySelector('[name=precio_max]').value = 0;

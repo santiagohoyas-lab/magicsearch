@@ -15,6 +15,7 @@ test-results/
 cache.json
 cache_busquedas.json
 preferencias.json
+_pw_install.log
 debug_*.py
 inspect_*.py
 smoke_output*.json
