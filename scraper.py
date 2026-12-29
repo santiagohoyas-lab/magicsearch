@@ -2988,10 +2988,12 @@ _CF_PW_WORKER = None
 
 
 def _esperar_instalacion_chromium():
-    """Espera brevemente a que termine la instalación en curso de Chromium."""
+    """Espera unos segundos a la instalación de Chromium; si sigue, falla rápido con aviso claro."""
     hilo = _PW_INSTALL_THREAD
     if hilo is not None and hilo.is_alive():
-        hilo.join(timeout=15)
+        hilo.join(timeout=4)
+        if hilo.is_alive():
+            raise RuntimeError('Chromium se está instalando en el servidor. Prueba de nuevo en un minuto.')
 
 
 def _cf_get_pw_worker():
