@@ -6249,9 +6249,77 @@ def _obtener_detalles_producto_uncached(url):
                     desc_text = desc_parts[1].strip()
                     detalles['descripcion_completa'] = desc_text[:1000] + '...' if len(desc_text) > 1000 else desc_text
 
+
         elif 'caballodelmalo.com' in url:
             # Lógica para Caballo del Malo
             detalles = _detalles_caballo_del_malo(soup, detalles)
+
+        # Fallbacks genéricos para campos que la tienda no rellenó
+        if not detalles.get('imagen'):
+            for sel, attr in [
+                ('meta[property="og:image"]', 'content'),
+                ('meta[name="og:image"]', 'content'),
+                ('meta[property="twitter:image"]', 'content'),
+                ('img.js-qv-product-cover', 'data-full-size-image-url'),
+                ('img.js-qv-product-cover', 'src'),
+                ('.woocommerce-product-gallery__image img', 'data-large_image'),
+                ('.woocommerce-product-gallery__image img', 'data-src'),
+                ('.woocommerce-product-gallery__image img', 'src'),
+                ('.product-cover img', 'data-full-size-image-url'),
+                ('.product-cover img', 'src'),
+                ('#content-wrapper img.product-image', 'src'),
+                ('article img[src*="product"]', 'src'),
+            ]:
+                el = soup.select_one(sel)
+                if not el:
+                    continue
+                val = (el.get(attr) or '').strip()
+                if not val or val.startswith('data:'):
+                    continue
+                if val.startswith('//'):
+                    val = 'https:' + val
+                elif val.startswith('/'):
+                    val = urllib.parse.urljoin(url, val)
+                if val.startswith('http'):
+                    detalles['imagen'] = val
+                    break
+
+        if not detalles.get('titulo'):
+            ogt = soup.select_one('meta[property="og:title"]')
+            h1 = soup.find('h1')
+            titulo = (ogt.get('content').strip() if ogt and ogt.get('content') else '') or (h1.get_text(' ', strip=True) if h1 else '')
+            if titulo:
+                detalles['titulo'] = titulo
+        if not detalles.get('nombre_completo') and detalles.get('titulo'):
+            detalles['nombre_completo'] = detalles['titulo']
+
+        if not detalles.get('precio'):
+            for sel in ['meta[property="product:price:amount"]', '[itemprop="price"]',
+                        '.current-price .current-price-value', '.current-price .price',
+                        '.product-price .current-price-value',
+                        'p.price ins .amount bdi', 'p.price .amount bdi', '.price .amount',
+                        '.product-price-and-shipping .price', '.product-price']:
+                el = soup.select_one(sel)
+                if not el:
+                    continue
+                val = (el.get('content') or el.get_text(' ', strip=True) or '').strip()
+                if val:
+                    if re.match(r'^\d+(?:\.\d{1,2})?$', val):
+                        val = f"{float(val):.2f}".replace('.', ',') + ' €'
+                    detalles['precio'] = val
+                    break
+            if not detalles.get('precio') and detalles.get('precio_detalle'):
+                detalles['precio'] = detalles['precio_detalle']
+
+        if not detalles.get('stock'):
+            for sel in ['.product-quantities', '#product-availability', '.product-availability', 'p.stock', '.stock', '.availability']:
+                el = soup.select_one(sel)
+                if not el:
+                    continue
+                val = el.get_text(' ', strip=True)
+                if val:
+                    detalles['stock'] = val
+                    break
 
         return detalles
     except Exception as e: return {'error': str(e)}
@@ -6337,7 +6405,7 @@ def _detalles_caballo_del_malo(soup, detalles):
     if nombres_cats:
         detalles['categorias'] = ', '.join(nombres_cats)
 
-    # Precio mostrado en p?gina
+    # Precio mostrado en página
     precio_elem = soup.find('p', class_='price')
     if precio_elem:
         detalles['precio_detalle'] = precio_elem.get_text(strip=True)
