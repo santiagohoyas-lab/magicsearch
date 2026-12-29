@@ -3133,6 +3133,87 @@ _HEADERS_NAVEGADOR = {
 }
 
 
+_TM_STOCK_CACHE = {}
+
+
+def _tm_fetch_html(url, timeout=10):
+    """Obtiene HTML de una ficha de TiendaMagia; Playwright solo si bloquea."""
+    try:
+        req = urllib.request.Request(url, headers=_HEADERS_NAVEGADOR)
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            html = resp.read().decode('utf-8', errors='ignore')
+        if 'just a moment' in html[:4000].lower() or 'cf-browser-verification' in html[:4000].lower():
+            html = None
+    except urllib.error.HTTPError as e:
+        if e.code not in (403, 429, 503):
+            return ''
+        html = None
+    except Exception:
+        html = None
+    if html is None:
+        try:
+            html = _tm_pw_fetch_html(url, wait_ms=500, timeout=10000)
+        except Exception:
+            return ''
+    return html
+
+
+def _tm_stock_desde_html(html):
+    """Devuelve (stock, en_stock) a partir de la ficha de TiendaMagia."""
+    if not html:
+        return ('Consultar', None)
+    soup = BeautifulSoup(html, 'html.parser')
+    for sel in ('.product-quantities', '.product-availability', '#product-details .product-quantities'):
+        el = soup.select_one(sel)
+        if not el:
+            continue
+        txt = el.get_text(' ', strip=True)
+        low = txt.lower()
+        if any(k in low for k in ('agotado', 'sin stock', 'out of stock', 'no disponible')):
+            return ('Agotado', False)
+        m = re.search(r'(\d+)\s*art', low)
+        if 'disponible' in low:
+            return (f'En stock ({m.group(1)})' if m else 'En stock', True)
+        if txt:
+            return (txt, True)
+    btn = soup.select_one('.add-to-cart')
+    if btn is not None:
+        if btn.has_attr('disabled'):
+            return ('Agotado', False)
+        return ('En stock', True)
+    return ('Consultar', None)
+
+
+def _tm_completar_stock(items):
+    """Comprueba el stock real en la ficha de producto, en paralelo."""
+    pendientes = [p for p in items if p.get('url') and p['url'] not in _TM_STOCK_CACHE][:25]
+    if pendientes:
+        from concurrent.futures import ThreadPoolExecutor
+
+        def _cargar(p):
+            u = p['url']
+            try:
+                html = _tm_fetch_html(u, timeout=8)
+                stock, en_stock = _tm_stock_desde_html(html)
+            except Exception:
+                stock, en_stock = ('Consultar', None)
+            _TM_STOCK_CACHE[u] = (stock, en_stock)
+            return (p, stock, en_stock)
+
+        with ThreadPoolExecutor(max_workers=6) as ex:
+            for p, stock, en_stock in ex.map(_cargar, pendientes):
+                p['stock'] = stock
+                if en_stock is not None:
+                    p['en_stock'] = en_stock
+    for p in items:
+        if p.get('url') in _TM_STOCK_CACHE:
+            stock, en_stock = _TM_STOCK_CACHE[p['url']]
+            p['stock'] = stock
+            if en_stock is not None:
+                p['en_stock'] = en_stock
+    return items
+
+
 def _buscar_en_sitio_tiendamagia(query):
     """Busca en TiendaMagia (PrestaShop + ambjolisearch); Playwright solo si bloquea."""
     query_encoded = urllib.parse.quote(query)
@@ -3230,6 +3311,8 @@ def buscar_productos_tiendamagia(query):
     # La búsqueda del sitio ya devuelve resultados relevantes; para libros
     # aceptamos además match por autor extraído del título.
     finales = [p for p in resultados_sitio if coincide(p)] if termino else list(resultados_sitio)
+    if finales:
+        _tm_completar_stock(finales)
     return finales
 
 
@@ -5119,7 +5202,7 @@ def _obtener_detalles_producto_uncached(url):
                                      timeout=int(timeout_tienda('Vanishing Inc.') * 1000))
             soup = BeautifulSoup(html, 'html.parser')
         elif 'tiendamagia.com' in url:
-            html = _tm_pw_fetch_html(_url_segura(url))
+            html = _tm_fetch_html(_url_segura(url))
             soup = BeautifulSoup(html, 'html.parser')
         else:
             req = urllib.request.Request(_url_segura(url), headers=headers)
