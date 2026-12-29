@@ -3406,15 +3406,17 @@ def _es_libro_magilandia(url, nombre=''):
     return ('libro' in u or ' libro' in f' {n} ' or n.endswith(' libro'))
 
 
-def _curl_cffi_get(url, timeout=10, impersonate='chrome'):
+def _curl_cffi_get(url, timeout=10, impersonate='chrome', headers=None):
     """Petición HTTP con huella TLS de navegador (sin Chromium)."""
     try:
         from curl_cffi import requests as cffi_requests
     except ImportError:
         return None
     try:
-        r = cffi_requests.get(url, impersonate=impersonate, timeout=timeout,
-                              headers={'Accept-Language': 'es-ES,es;q=0.9,en;q=0.8'})
+        hdrs = {'Accept-Language': 'es-ES,es;q=0.9,en;q=0.8'}
+        if headers:
+            hdrs.update(headers)
+        r = cffi_requests.get(url, impersonate=impersonate, timeout=timeout, headers=hdrs)
         if r.status_code not in (200, 404):
             raise urllib.error.HTTPError(url, r.status_code, 'Bloqueado por la tienda', {}, None)
         html = r.text
@@ -4627,11 +4629,129 @@ def _autor_vanishing_inc(subtitulo, titulo=''):
     return _extraer_autor_libro(titulo) if (' by ' in (titulo or '').lower()) else ''
 
 
+_VI_TYPESENSE_URL = ('https://gb3mdp0s8r52qy47p-1.a1.typesense.net/'
+                     'collections/products/documents/search')
+_VI_TYPESENSE_KEY = 'o7IxunSjjalY2Lf6diJSrxFfEJhHTLdn'
+
+
+def _buscar_vanishing_typesense(query):
+    """Busca en el índice público de Vanishing Inc. (Typesense), sin Chromium."""
+    import json as _json
+    params = urllib.parse.urlencode({
+        'q': query, 'limit': 50, 'preset': 'products_preset',
+        'include_fields': ('title,creators,creator_names,thumbnail_url,product_url,'
+                           'object_id,discount_gbp,price_gbp,categories,product_type,'
+                           'product_type_description,in_stock,in_stock_uk'),
+    })
+    url = _VI_TYPESENSE_URL + '?' + params
+    txt = _curl_cffi_get(url, timeout=9, impersonate='chrome', headers={
+        'x-typesense-api-key': _VI_TYPESENSE_KEY,
+        'referer': 'https://www.vanishingincmagic.co.uk/',
+    })
+    if txt is None:
+        return None
+    try:
+        datos = _json.loads(txt)
+        hits = datos.get('hits') or []
+    except Exception:
+        return None
+    base = 'https://www.vanishingincmagic.co.uk'
+    resultados = []
+    vistos = set()
+    for hit in hits:
+        d = hit.get('document') or {}
+        href = (d.get('product_url') or '').strip().split('?')[0]
+        if not href or href in vistos:
+            continue
+        vistos.add(href)
+        url_prod = base + href if href.startswith('/') else href
+        nombre = html.unescape(d.get('title') or '').strip()
+        if not nombre:
+            continue
+        try:
+            precio_num = float(d.get('discount_gbp') or 0) or float(d.get('price_gbp') or 0)
+            precio = f"{precio_num:.2f}".replace('.', ',') + ' £' if precio_num > 0 else 'Consultar'
+        except (TypeError, ValueError):
+            precio = 'Consultar'
+        en_stock = str(d.get('in_stock_uk', d.get('in_stock', 'true'))).lower() in ('true', '1', 'yes')
+        estado = 'En stock' if en_stock else 'Agotado'
+        tipo = d.get('product_type_description') or ''
+        thumb = (d.get('thumbnail_url') or '').strip()
+        imagen = (f'https://vinc.gumlet.io/gallery/thumbnails/{thumb}?w=300'
+                  if thumb and not thumb.startswith('http') else thumb)
+        es_libro = _es_libro_vanishing_inc(url_prod, nombre, tipo)
+        autor = (d.get('creators') or d.get('creator_names') or
+                 _autor_vanishing_inc(tipo, nombre))
+        if isinstance(autor, list):
+            autor = ', '.join(str(a) for a in autor)
+        resultados.append({
+            'nombre': nombre,
+            'titulo_completo': nombre,
+            'precio': precio,
+            'url': url_prod,
+            'imagen': imagen,
+            'stock': estado,
+            'en_stock': en_stock,
+            'tienda': 'Vanishing Inc.',
+            'es_libro': es_libro,
+            'autores': autor or '',
+        })
+    return resultados
+
+
+def _detalle_vanishing_typesense(url):
+    """Ficha de Vanishing Inc. desde su índice público (sin Chromium)."""
+    import json as _json
+    try:
+        ruta = urllib.parse.urlparse(url).path.rstrip('/') + '/'
+        if not ruta or ruta == '/':
+            return {}
+        params = urllib.parse.urlencode({
+            'q': '*', 'limit': 1, 'preset': 'products_preset',
+            'filter_by': 'product_url:=' + ruta,
+        })
+        txt = _curl_cffi_get(_VI_TYPESENSE_URL + '?' + params, timeout=8, headers={
+            'x-typesense-api-key': _VI_TYPESENSE_KEY,
+            'referer': 'https://www.vanishingincmagic.co.uk/',
+        })
+        if not txt:
+            return {}
+        hits = _json.loads(txt).get('hits') or []
+        if not hits:
+            return {}
+        d = hits[0].get('document') or {}
+        try:
+            v = float(d.get('discount_gbp') or 0) or float(d.get('price_gbp') or 0)
+            precio = f"{v:.2f}".replace('.', ',') + ' £' if v > 0 else ''
+        except (TypeError, ValueError):
+            precio = ''
+        thumb = (d.get('thumbnail_url') or '').strip()
+        imagen = (f'https://vinc.gumlet.io/gallery/thumbnails/{thumb}?w=600'
+                  if thumb and not thumb.startswith('http') else thumb)
+        en_stock = str(d.get('in_stock_uk', d.get('in_stock', 'true'))).lower() in ('true', '1', 'yes')
+        return {
+            'titulo': d.get('title') or '',
+            'descripcion_completa': d.get('text') or '',
+            'precio': precio,
+            'imagen': imagen,
+            'stock': 'En stock' if en_stock else 'Agotado',
+            'autores': d.get('creators') or '',
+            'categorias': ', '.join(d.get('categories') or []),
+        }
+    except Exception:
+        return {}
+
+
 def _buscar_en_sitio_vanishing_inc(query):
     """Busca en vanishingincmagic.co.uk (Next.js + Cloudflare, vía Playwright)."""
     base = 'https://www.vanishingincmagic.co.uk'
     query_encoded = urllib.parse.quote(query)
     timeout_ms = int(timeout_tienda('Vanishing Inc.') * 1000)
+    # 1) Índice público Typesense: rápido, precios/stock en vivo y sin Chromium
+    via_api = _buscar_vanishing_typesense(query)
+    if via_api is not None:
+        return via_api
+    # 2) Respaldo con navegador real
     resultados = []
     vistos = set()
     max_paginas = 2
@@ -5323,6 +5443,9 @@ def _obtener_detalles_producto_uncached(url):
             html = _closeup_get(_url_segura(url), headers=headers, timeout=20)
             soup = BeautifulSoup(html, 'html.parser')
         elif 'vanishingincmagic.co.uk' in url:
+            det_ts = _detalle_vanishing_typesense(url)
+            if det_ts.get('titulo'):
+                return det_ts
             html = _vi_pw_fetch_html(url, wait_ms=1800,
                                      timeout=int(timeout_tienda('Vanishing Inc.') * 1000))
             soup = BeautifulSoup(html, 'html.parser')
