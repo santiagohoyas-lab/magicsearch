@@ -530,6 +530,7 @@ function volverABusqueda() {
 }
 function detenerBusqueda() {
   detenerProgreso();
+  fetch('/detener', {method: 'POST', cache: 'no-store'}).catch(() => {});
   if (__msXhr) { try { __msXhr.abort(); } catch(e) {} __msXhr = null; }
   const results = document.getElementById('results');
   if (results) {

@@ -1,6 +1,8 @@
 import json
 import os
 import time
+import threading
+from itertools import count
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import List, Optional
 
@@ -54,7 +56,67 @@ _estado = {
     'limite_por_tienda': {},
     'orden_tiendas': [],
 }
-_progreso = {'total': 0, 'completadas': 0, 'quedan': 0, 'ultima': '', 'activo': False, 'query': '', 'detalle': []}
+_progreso_lock = threading.Lock()
+_progreso_id = count(1)
+_progreso = {'total': 0, 'completadas': 0, 'quedan': 0, 'ultima': '', 'activo': False,
+             'query': '', 'detalle': [], 'id': 0}
+
+
+def _progreso_iniciar(total, query, detalle):
+    """Inicia una nueva búsqueda; invalida los avisos de búsquedas anteriores."""
+    global _progreso
+    with _progreso_lock:
+        rid = next(_progreso_id)
+        _progreso = {
+            'total': total, 'completadas': 0, 'quedan': total,
+            'ultima': '', 'activo': bool(total), 'query': query,
+            'detalle': [dict(d) for d in detalle], 'id': rid,
+        }
+    return rid
+
+
+def _progreso_marcar(rid, tienda, estado, n=None, msg=None, ultima=None):
+    """Marca una tienda y recalcula completadas/quedan a partir del detalle."""
+    with _progreso_lock:
+        if _progreso.get('id') != rid:
+            return
+        for d in _progreso['detalle']:
+            if d['tienda'] == tienda:
+                d['estado'] = estado
+                if n is not None:
+                    d['n'] = n
+                if msg is not None:
+                    d['msg'] = msg
+                break
+        if ultima is not None:
+            _progreso['ultima'] = ultima
+        completadas = sum(1 for d in _progreso['detalle'] if d['estado'] != 'pendiente')
+        _progreso['completadas'] = min(completadas, _progreso['total'])
+        _progreso['quedan'] = max(0, _progreso['total'] - _progreso['completadas'])
+
+
+def _progreso_finalizar(rid, deadline=None):
+    """Cierra la búsqueda, marcando como timeout las tiendas que no respondieron."""
+    with _progreso_lock:
+        if _progreso.get('id') != rid:
+            return
+        for d in _progreso['detalle']:
+            if d['estado'] == 'pendiente':
+                d['estado'] = 'timeout'
+                d['msg'] = (f'Tardó demasiado (>{deadline}s). Prueba modo rápido o busca solo esta tienda.'
+                            if deadline else 'No respondió a tiempo.')
+        _progreso['completadas'] = _progreso['total']
+        _progreso['quedan'] = 0
+        _progreso['activo'] = False
+
+
+def _progreso_detener():
+    """Detiene el seguimiento (invalida búsquedas en curso del servidor)."""
+    global _progreso
+    with _progreso_lock:
+        rid = next(_progreso_id)
+        _progreso = {'total': 0, 'completadas': 0, 'quedan': 0, 'ultima': '', 'activo': False,
+                     'query': '', 'detalle': [], 'id': rid}
 
 
 def _load_json(path, default):
@@ -221,7 +283,9 @@ async def home(request: Request):
 
 @app.get('/progreso')
 async def progreso():
-    return JSONResponse(_progreso)
+    with _progreso_lock:
+        return JSONResponse({k: ([dict(d) for d in v] if k == 'detalle' else v)
+                             for k, v in _progreso.items()})
 
 
 @app.get('/health')
@@ -282,6 +346,12 @@ def _mensaje_error_amigable(tienda, msg):
     if 'timed out' in low or 'timeout' in low or 'tardó demasiado' in low:
         return f'{tienda}: no respondió a tiempo. Puedes usar «Búsqueda rápida» (modo experto) o probar de nuevo.'
     return m
+
+
+@app.post('/detener')
+def detener():
+    _progreso_detener()
+    return JSONResponse({'ok': True})
 
 
 @app.post('/buscar', response_class=HTMLResponse)
@@ -369,12 +439,11 @@ def buscar(request: Request,
                     continue
             pendientes.append((nombre, _fn))
 
-        _progreso.update({
-            'total': len(pendientes), 'completadas': 0,
-            'quedan': len(pendientes), 'ultima': '', 'activo': bool(pendientes),
-            'query': query,
-            'detalle': [{'tienda': n, 'estado': 'pendiente'} for n, _ in pendientes],
-        })
+        rid = _progreso_iniciar(len(activos), query, [
+            {'tienda': n, 'estado': 'ok' if n in por_tienda_full else 'pendiente',
+             **({'n': len(por_tienda_full[n])} if n in por_tienda_full else {})}
+            for n, _ in activos
+        ])
         if pendientes:
             max_workers = min(8, max(1, len(pendientes)))
             deadline = 15 if rapida else 28
@@ -403,17 +472,11 @@ def buscar(request: Request,
                         else:
                             resumen.append({'tienda': nombre, 'n': 0, 'mostrados': 0, 'estado': 'error',
                                             'msg': _mensaje_error_amigable(nombre, res), 'segundos': info_tienda.get('segundos'), 'intentos': info_tienda.get('intentos')})
-                        for d in _progreso['detalle']:
-                            if d['tienda'] == nombre:
-                                d['estado'] = 'ok' if isinstance(res, list) else 'error'
-                                if isinstance(res, list):
-                                    d['n'] = len(res)
-                                else:
-                                    d['msg'] = _mensaje_error_amigable(nombre, res)
-                                break
-                        _progreso['completadas'] += 1
-                        _progreso['quedan'] = max(0, _progreso['total'] - _progreso['completadas'])
-                        _progreso['ultima'] = nombre
+                        if isinstance(res, list):
+                            _progreso_marcar(rid, nombre, 'ok', n=len(res), ultima=nombre)
+                        else:
+                            _progreso_marcar(rid, nombre, 'error',
+                                             msg=_mensaje_error_amigable(nombre, res), ultima=nombre)
                 except TimeoutError:
                     pass
                 # tiendas que no respondieron a tiempo
@@ -424,14 +487,7 @@ def buscar(request: Request,
                     fut.cancel()
                     resumen.append({'tienda': nombre, 'n': 0, 'mostrados': 0, 'estado': 'error',
                                     'msg': f'Tardó demasiado (>{deadline}s). Prueba modo rápido o busca solo esta tienda.'})
-                    for d in _progreso['detalle']:
-                        if d['tienda'] == nombre:
-                            d['estado'] = 'timeout'
-                            break
-                    _progreso['completadas'] += 1
-                _progreso['quedan'] = 0
-                _progreso['completadas'] = _progreso['total']
-                _progreso['activo'] = False
+                _progreso_finalizar(rid, deadline)
             finally:
                 ex.shutdown(wait=False, cancel_futures=True)
 
@@ -443,6 +499,7 @@ def buscar(request: Request,
             'limite_por_tienda': limite_por_tienda,
             'orden_tiendas': orden_tiendas,
         })
+        _progreso_finalizar(rid)
         if rapida:
             scraper.CONFIG_POR_DEFECTO.clear(); scraper.CONFIG_POR_DEFECTO.update(old_default)
             scraper.CONFIG_TIENDAS.clear(); scraper.CONFIG_TIENDAS.update(old_cfg)

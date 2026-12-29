@@ -3324,26 +3324,52 @@ def _es_libro_magilandia(url, nombre=''):
     return ('libro' in u or ' libro' in f' {n} ' or n.endswith(' libro'))
 
 
+def _curl_cffi_get(url, timeout=10, impersonate='chrome'):
+    """Petición HTTP con huella TLS de navegador (sin Chromium)."""
+    try:
+        from curl_cffi import requests as cffi_requests
+    except ImportError:
+        return None
+    try:
+        r = cffi_requests.get(url, impersonate=impersonate, timeout=timeout,
+                              headers={'Accept-Language': 'es-ES,es;q=0.9,en;q=0.8'})
+        if r.status_code not in (200, 404):
+            raise urllib.error.HTTPError(url, r.status_code, 'Bloqueado por la tienda', {}, None)
+        html = r.text
+        if 'just a moment' in html[:4000].lower() or 'cf-browser-verification' in html[:4000].lower():
+            raise RuntimeError('Desafío de Cloudflare')
+        return html
+    except Exception:
+        return None
+
+
 def _buscar_en_sitio_magilandia(query):
-    """Busca en Magilandia (PrestaShop + iqitsearch)."""
+    """Busca en Magilandia (PrestaShop + iqitsearch), sin depender de Chromium."""
     query_encoded = urllib.parse.quote(query)
     url = f"https://www.magilandia.es/module/iqitsearch/searchiqit?s={query_encoded}"
-    headers = _HEADERS_NAVEGADOR
     html = None
     last_err = None
-    try:
-        req = urllib.request.Request(url, headers=headers)
-        with urllib.request.urlopen(req, timeout=10) as resp:
-            html = resp.read().decode('utf-8', errors='ignore')
-    except Exception as e:
-        last_err = e
-        # Si bloquea al servidor (403/429), intentar con navegador real
-        if isinstance(e, urllib.error.HTTPError) and e.code in (403, 429, 503):
-            try:
-                html = _tm_pw_fetch_html(url, wait_ms=400, timeout=9000, cloudflare=True)
-                last_err = None
-            except Exception as e2:
-                last_err = e2
+    # 1) Huella TLS de navegador: evita el 403 de Cloudflare al IP del servidor
+    #    y no necesita descargar ni lanzar Chromium (~2 min en cada deploy).
+    html = _curl_cffi_get(url, timeout=10)
+    # 2) Petición directa estándar
+    if html is None:
+        try:
+            req = urllib.request.Request(url, headers=_HEADERS_NAVEGADOR)
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                html = resp.read().decode('utf-8', errors='ignore')
+            if 'just a moment' in html[:4000].lower() or 'cf-browser-verification' in html[:4000].lower():
+                html = None
+                last_err = 'Desafío de Cloudflare'
+        except Exception as e:
+            last_err = e
+    # 3) Último recurso: navegador real
+    if html is None:
+        try:
+            html = _tm_pw_fetch_html(url, wait_ms=400, timeout=9000, cloudflare=True)
+            last_err = None
+        except Exception as e2:
+            last_err = e2
     if html is None:
         return f"Error Magilandia: {last_err}"
     soup = BeautifulSoup(html, 'html.parser')
