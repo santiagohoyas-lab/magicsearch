@@ -2830,7 +2830,7 @@ class _TMPlaywrightWorker:
                 page.wait_for_timeout(wait_ms)
             # Si Cloudflare muestra el reto JS, esperar a que se resuelva
             if self.stealth:
-                for _ in range(12):
+                for _ in range(6):
                     try:
                         titulo = page.title()
                     except Exception:
@@ -3250,7 +3250,7 @@ def _buscar_en_sitio_magilandia(query):
         # Si bloquea al servidor (403/429), intentar con navegador real
         if isinstance(e, urllib.error.HTTPError) and e.code in (403, 429, 503):
             try:
-                html = _tm_pw_fetch_html(url, wait_ms=1000, timeout=14000, cloudflare=True)
+                html = _tm_pw_fetch_html(url, wait_ms=400, timeout=9000, cloudflare=True)
                 last_err = None
             except Exception as e2:
                 last_err = e2
