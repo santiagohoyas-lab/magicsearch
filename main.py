@@ -281,6 +281,33 @@ async def home(request: Request):
     return templates.TemplateResponse(request, 'index.html', _context(request, prefs=prefs, query=''))
 
 
+@app.get('/diag_mag')
+def diag_mag():
+    import urllib.request, traceback
+    url = 'https://www.magilandia.es/module/iqitsearch/searchiqit?s=tamariz'
+    out = {}
+    try:
+        import curl_cffi
+        from curl_cffi import requests as cffi_requests
+        out['curl_version'] = curl_cffi.__version__
+        for imp in ('chrome', 'chrome124', 'chrome120', 'safari17_0'):
+            try:
+                r = cffi_requests.get(url, impersonate=imp, timeout=10)
+                out[imp] = {'status': r.status_code, 'len': len(r.content), 'head': r.text[:120]}
+            except Exception as e:
+                out[imp] = {'err': f'{type(e).__name__}: {e}'[:200]}
+    except Exception as e:
+        out['curl_import'] = f'{type(e).__name__}: {e}'
+    try:
+        req = urllib.request.Request(url, headers=scraper._HEADERS_NAVEGADOR)
+        with urllib.request.urlopen(req, timeout=10) as r:
+            out['urllib'] = {'status': r.status, 'len': len(r.read())}
+    except Exception as e:
+        out['urllib'] = {'err': f'{type(e).__name__}: {e}'[:200]}
+    out['chromium_disponible'] = scraper._chromium_disponible()
+    return JSONResponse(out)
+
+
 @app.get('/progreso')
 async def progreso():
     with _progreso_lock:
