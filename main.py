@@ -229,87 +229,9 @@ async def progreso():
     return JSONResponse(_progreso)
 
 
-@app.get('/diag')
-async def diag():
-    import glob
-    cache = os.path.expanduser('~/.cache/ms-playwright')
-    log_path = os.path.join(BASE_DIR, '_pw_install.log')
-    log = ''
-    if os.path.exists(log_path):
-        try:
-            log = open(log_path, encoding='utf-8', errors='replace').read()[-1200:]
-        except Exception:
-            pass
-    return {
-        'version': 'v3-pw',
-        'chromium': glob.glob(os.path.join(cache, 'chromium*')),
-        'chrome_files': [os.path.join(r, f) for r, _, fs in os.walk(cache)
-                         for f in fs if f in ('chrome', 'chrome-headless-shell')][:10],
-        'dirs': [os.path.join(r, d) for r, ds, _ in os.walk(os.path.join(cache, 'chromium-1260'))
-                 for d in ds][:10],
-        'install_intentado': getattr(scraper, '_PW_INSTALL_INTENTADO', None),
-        'install_log': log,
-    }
-
-
-@app.get('/diag_mag')
-def diag_mag():
-    import time as _t, urllib.request, urllib.error
-    url = 'https://www.magilandia.es/module/iqitsearch/searchiqit?s=jose%20quesoyyo'
-    out = {}
-    try:
-        t0 = _t.monotonic()
-        req = urllib.request.Request(url, headers=scraper._HEADERS_NAVEGADOR)
-        with urllib.request.urlopen(req, timeout=12) as r:
-            b = r.read()
-            out['direct'] = {'status': r.status, 'len': len(b), 's': round(_t.monotonic()-t0, 2)}
-    except urllib.error.HTTPError as e:
-        out['direct'] = {'http': e.code, 's': round(_t.monotonic()-t0, 2)}
-    except Exception as e:
-        out['direct'] = {'error': f'{type(e).__name__}: {e}', 's': round(_t.monotonic()-t0, 2)}
-    try:
-        t0 = _t.monotonic()
-        from bs4 import BeautifulSoup
-        html = scraper._tm_pw_fetch_html(url, wait_ms=1000, timeout=14000, cloudflare=True)
-        soup = BeautifulSoup(html, 'html.parser')
-        items = soup.select('article.product-miniature, .js-product-miniature')
-        out['pw'] = {'len': len(html), 's': round(_t.monotonic()-t0, 2),
-                     'page_title': soup.title.get_text(strip=True) if soup.title else '',
-                     'items': len(items),
-                     'first': [i.get_text(' ', strip=True)[:120] for i in items[:3]]}
-    except Exception as e:
-        out['pw'] = {'error': f'{type(e).__name__}: {e}', 's': round(_t.monotonic()-t0, 2)}
-    return out
-
-
-@app.get('/diag_pw')
-def diag_pw():
-    import time as _t
-    out = {}
-    try:
-        from playwright.sync_api import sync_playwright
-        with sync_playwright() as pw:
-            t0 = _t.monotonic()
-            browser = pw.chromium.launch(headless=True, channel='chromium',
-                                         args=['--no-sandbox', '--disable-dev-shm-usage'],
-                                         timeout=12000)
-            out['launch'] = round(_t.monotonic() - t0, 2)
-            page = browser.new_page()
-            t0 = _t.monotonic()
-            page.goto('https://tiendamagia.com/es/module/ambjolisearch/jolisearch?s=jose%20quesoyyo',
-                      wait_until='domcontentloaded', timeout=12000)
-            out['goto'] = round(_t.monotonic() - t0, 2)
-            out['title'] = page.title()
-            out['len'] = len(page.content())
-            browser.close()
-    except Exception as e:
-        out['error'] = f'{type(e).__name__}: {e}'
-    return out
-
-
 @app.get('/health')
 async def health():
-    return {'ok': True, 'version': 'v3-pw'}
+    return {'ok': True, 'version': 'v4'}
 
 
 def _filtrar_y_preparar(productos, prefs, gbp_rate):
