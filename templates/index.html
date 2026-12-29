@@ -71,11 +71,16 @@
 
           <div class="bg-slate-50 rounded-xl p-3 border border-slate-200">
             <div class="text-xs font-semibold text-slate-500 uppercase mb-2">Ámbito de tiendas</div>
-            <div class="flex gap-2">
+            <div class="flex flex-wrap gap-2">
               <button type="button" id="btn-todas-es" onclick="activarTodasEspana()"
                       class="flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl font-semibold text-sm border-2 border-indigo-600 bg-indigo-600 text-white transition">
                 <img src="{{ pais_bandera.get('España','') }}" class="w-5 h-3.5 object-cover rounded-sm border border-white/40" alt="">
                 Todas las tiendas de España
+              </button>
+              <button type="button" id="btn-todas-uk" onclick="activarTiendasInglaterra()"
+                      class="flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl font-semibold text-sm border-2 border-slate-300 bg-white text-slate-700 hover:border-indigo-400 transition">
+                <img src="{{ pais_bandera.get('Inglaterra','') }}" class="w-5 h-3.5 object-cover rounded-sm border border-slate-200" alt="">
+                Todas las tiendas de Inglaterra
               </button>
               <button type="button" id="btn-todas" onclick="activarTodasTiendas()"
                       class="px-3 py-2.5 rounded-xl font-semibold text-sm border-2 border-slate-300 bg-white text-slate-700 hover:border-indigo-400 transition">
@@ -289,33 +294,39 @@ function soloEspanaMarcada() {
   const checks = [...document.querySelectorAll('.store-check')];
   return checks.length > 0 && checks.every(cb => cb.checked === (cb.dataset.pais === 'España'));
 }
+function soloInglaterraMarcada() {
+  const checks = [...document.querySelectorAll('.store-check')];
+  return checks.length > 0 && checks.every(cb => cb.checked === (cb.dataset.pais === 'Inglaterra'));
+}
 function todasMarcadas() {
   const checks = [...document.querySelectorAll('.store-check')];
   return checks.length > 0 && checks.every(cb => cb.checked);
 }
 function actualizarBotonEspana() {
   const btn = document.getElementById('btn-todas-es');
+  const btnUk = document.getElementById('btn-todas-uk');
   const btnAll = document.getElementById('btn-todas');
   const help = document.getElementById('tiendas-es-help');
   if (!btn) return;
   const es = soloEspanaMarcada();
+  const uk = soloInglaterraMarcada();
   const all = todasMarcadas();
-  btn.classList.toggle('bg-indigo-600', es);
-  btn.classList.toggle('text-white', es);
-  btn.classList.toggle('border-indigo-600', es);
-  btn.classList.toggle('bg-white', !es);
-  btn.classList.toggle('text-slate-700', !es);
-  if (btnAll) {
-    btnAll.classList.toggle('bg-indigo-600', all);
-    btnAll.classList.toggle('text-white', all);
-    btnAll.classList.toggle('border-indigo-600', all);
-    btnAll.classList.toggle('bg-white', !all);
-    btnAll.classList.toggle('text-slate-700', !all);
-  }
+  const setBtn = (el, active) => {
+    if (!el) return;
+    el.classList.toggle('bg-indigo-600', active);
+    el.classList.toggle('text-white', active);
+    el.classList.toggle('border-indigo-600', active);
+    el.classList.toggle('bg-white', !active);
+    el.classList.toggle('text-slate-700', !active);
+  };
+  setBtn(btn, es);
+  setBtn(btnUk, uk);
+  setBtn(btnAll, all);
   if (help) {
     help.textContent = es ? 'Para elegir tiendas concretas, pulsa el botón.'
+      : (uk ? 'Todas las tiendas de Inglaterra seleccionadas. Pulsa un botón para cambiar o elegir concretas.'
       : (all ? 'Todas las tiendas seleccionadas. Pulsa un botón para cambiar o elegir concretas.'
-      : 'Selección personalizada activa. Pulsa un botón para volver a todas las de España.');
+      : 'Selección personalizada activa. Pulsa un botón para cambiar el ámbito.'));
   }
 }
 function mostrarDetalleTiendas() {
@@ -350,6 +361,22 @@ function volverTodasEspana() {
   syncPaisChecks();
   const detalle = document.getElementById('tiendas-detalle');
   if (detalle) detalle.classList.add('hidden');
+}
+function volverTodasInglaterra() {
+  document.querySelectorAll('.store-check').forEach(cb => { cb.checked = cb.dataset.pais === 'Inglaterra'; });
+  syncPaisChecks();
+  const detalle = document.getElementById('tiendas-detalle');
+  if (detalle) detalle.classList.add('hidden');
+}
+function activarTiendasInglaterra() {
+  const detalle = document.getElementById('tiendas-detalle');
+  if (!detalle) return;
+  if (!detalle.classList.contains('hidden') && !soloInglaterraMarcada()) {
+    volverTodasInglaterra();
+    return;
+  }
+  if (detalle.classList.contains('hidden')) mostrarDetalleTiendas();
+  else detalle.classList.add('hidden');
 }
 const MS_PREFS_KEY = 'ms_prefs_v1';
 function msGuardarPrefs() {
