@@ -235,15 +235,8 @@ def obtener_prefs():
 
 
 def guardar_historial(query):
-    q = (query or '').strip()
-    if not q:
-        return
-    prefs = obtener_prefs()
-    hist = [h for h in prefs.get('historial_busquedas', []) if str(h).strip().lower() != q.lower()]
-    hist.insert(0, q)
-    prefs['historial_busquedas'] = hist[:10]
-    prefs['ultima_query'] = q
-    guardar_prefs(prefs)
+    # Historial desactivado en web; preferencias van en localStorage.
+    return None
 
 
 def _context(request: Request, **extra):
