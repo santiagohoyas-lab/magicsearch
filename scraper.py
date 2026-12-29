@@ -2966,12 +2966,8 @@ def _auto_instalar_chromium():
 
 
 def _tm_get_pw_worker():
-    global _TM_PW_WORKER, _PW_INSTALL_THREAD
-    # Si la instalación de Chromium sigue en curso, esperar a que termine
-    # antes de lanzarlo (evita ETXTBSY mientras se extrae el binario).
-    hilo = _PW_INSTALL_THREAD
-    if hilo is not None and hilo.is_alive():
-        hilo.join(timeout=300)
+    global _TM_PW_WORKER
+    _esperar_instalacion_chromium()
     with _TM_PW_LOCK:
         worker = _TM_PW_WORKER
         if worker is None or worker._retired or not worker._thread.is_alive():
@@ -2991,8 +2987,16 @@ _CF_PW_LOCK = threading.RLock()
 _CF_PW_WORKER = None
 
 
+def _esperar_instalacion_chromium():
+    """Espera a que termine la instalación en curso antes de lanzar Chromium."""
+    hilo = _PW_INSTALL_THREAD
+    if hilo is not None and hilo.is_alive():
+        hilo.join(timeout=300)
+
+
 def _cf_get_pw_worker():
     global _CF_PW_WORKER
+    _esperar_instalacion_chromium()
     with _CF_PW_LOCK:
         worker = _CF_PW_WORKER
         if worker is None or worker._retired or not worker._thread.is_alive():
