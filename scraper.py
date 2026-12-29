@@ -42,7 +42,7 @@ CONFIG_TIENDAS = {
     'Magicus': {'timeout': 15},
     'Alakazam': {'timeout': 20},
     'International Magic': {'timeout': 20, 'retries': 1, 'backoff': 0.8},
-    'Vanishing Inc.': {'timeout': 25, 'retries': 1},
+    'Vanishing Inc.': {'timeout': 12, 'retries': 0},
 }
 
 
@@ -4509,12 +4509,12 @@ def _buscar_en_sitio_vanishing_inc(query):
     timeout_ms = int(timeout_tienda('Vanishing Inc.') * 1000)
     resultados = []
     vistos = set()
-    max_paginas = 3
+    max_paginas = 2
 
     for pagina in range(1, max_paginas + 1):
         url = f"{base}/search/?query={query_encoded}&page={pagina}"
         try:
-            page_html = _vi_pw_fetch_html(url, wait_ms=1800, timeout=timeout_ms)
+            page_html = _vi_pw_fetch_html(url, wait_ms=1800, timeout=min(timeout_ms, 12000))
         except Exception as e:
             return f"Error Vanishing Inc.: {e}"
         soup = BeautifulSoup(page_html, 'html.parser')
