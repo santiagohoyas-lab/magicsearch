@@ -351,7 +351,64 @@ function volverTodasEspana() {
   const detalle = document.getElementById('tiendas-detalle');
   if (detalle) detalle.classList.add('hidden');
 }
+const MS_PREFS_KEY = 'ms_prefs_v1';
+function msGuardarPrefs() {
+  try {
+    const f = document.getElementById('search-form');
+    if (!f) return;
+    const modo = f.querySelector('[name=modo_ui]:checked');
+    const prefs = {
+      solo_stock: !!f.querySelector('[name=solo_stock]')?.checked,
+      ocultar_sin_precio: !!f.querySelector('[name=ocultar_sin_precio]')?.checked,
+      orden: f.querySelector('[name=orden]')?.value || 'Nombre (A-Z)',
+      max_por_tienda: f.querySelector('[name=max_por_tienda]')?.value || '0',
+      precio_min: f.querySelector('[name=precio_min]')?.value || '0',
+      precio_max: f.querySelector('[name=precio_max]')?.value || '0',
+      vista: (f.querySelector('[name=vista]:checked') || {}).value || 'Agrupada por producto',
+      gbp_modo: (f.querySelector('[name=gbp_modo]:checked') || {}).value || 'auto',
+      gbp_a_eur_manual: f.querySelector('[name=gbp_a_eur_manual]')?.value || '1.15',
+      rapida: !!f.querySelector('[name=rapida]')?.checked,
+      forzar: !!f.querySelector('[name=forzar]')?.checked,
+      modo_ui: modo ? modo.value : 'normal'
+    };
+    localStorage.setItem(MS_PREFS_KEY, JSON.stringify(prefs));
+  } catch(e) {}
+}
+function msCargarPrefs() {
+  try {
+    // No restaurar prefs cuando la URL trae parámetros compartidos.
+    if (window.location.search && window.location.search.length > 1) return;
+    const raw = localStorage.getItem(MS_PREFS_KEY);
+    if (!raw) return;
+    const p = JSON.parse(raw);
+    const f = document.getElementById('search-form');
+    if (!f || !p || typeof p !== 'object') return;
+    const setCheck = (name, val) => { const el = f.querySelector('[name=' + name + ']'); if (el) el.checked = !!val; };
+    const setVal = (name, val) => { const el = f.querySelector('[name=' + name + ']'); if (el && val !== undefined && val !== null) el.value = val; };
+    const setRadio = (name, val) => { f.querySelectorAll('[name=' + name + ']').forEach(r => { r.checked = (r.value === val); }); };
+    setCheck('solo_stock', p.solo_stock);
+    setCheck('ocultar_sin_precio', p.ocultar_sin_precio);
+    setVal('orden', p.orden);
+    setVal('max_por_tienda', p.max_por_tienda);
+    setVal('precio_min', p.precio_min);
+    setVal('precio_max', p.precio_max);
+    if (p.vista) setRadio('vista', p.vista);
+    if (p.gbp_modo) setRadio('gbp_modo', p.gbp_modo);
+    setVal('gbp_a_eur_manual', p.gbp_a_eur_manual);
+    // Modo normal fuerza forzar/rapida y oculta opciones; solo restaurar en modo experto.
+    if (p.modo_ui === 'experto') {
+      setRadio('modo_ui', 'experto');
+      aplicarModoUI();
+      setCheck('rapida', p.rapida);
+      setCheck('forzar', p.forzar);
+    } else {
+      setRadio('modo_ui', 'normal');
+      aplicarModoUI();
+    }
+  } catch(e) {}
+}
 function resetFilters() {
+  try { localStorage.removeItem(MS_PREFS_KEY); } catch(e) {}
   document.querySelectorAll('.store-check').forEach(cb => { cb.checked = cb.dataset.pais === 'España'; });
   syncPaisChecks();
   const detalle = document.getElementById('tiendas-detalle');
@@ -368,6 +425,10 @@ function resetFilters() {
   f.querySelectorAll('[name=gbp_modo]').forEach(r=>r.checked = (r.value==='auto'));
   f.querySelector('[name=gbp_a_eur_manual]').value = 1.15;
   f.querySelector('[name=q]').value = '';
+  const rapida = f.querySelector('[name=rapida]'); if (rapida) rapida.checked = false;
+  const forzar = f.querySelector('[name=forzar]'); if (forzar) forzar.checked = false;
+  const modoNormal = f.querySelector('[name=modo_ui][value="normal"]');
+  if (modoNormal) { modoNormal.checked = true; aplicarModoUI(); }
 }
 function openDetail(url, tienda, nombre) {
   const modal = document.getElementById('detail-modal');
@@ -540,9 +601,11 @@ function detenerBusqueda() {
   if (btn) btn.disabled = false;
 }
 
+document.addEventListener('DOMContentLoaded', function(){ msCargarPrefs(); });
 document.body.addEventListener('htmx:beforeRequest', function(evt) {
   const form = document.getElementById('search-form');
   if (evt.target === form) {
+    msGuardarPrefs();
     __msXhr = evt.detail.xhr;
     iniciarProgreso();
     const q = (form.querySelector('[name=q]').value || '').trim();
