@@ -586,6 +586,17 @@ document.body.addEventListener('htmx:afterRequest', function(evt) {
   const form = document.getElementById('search-form');
   if (evt.target === form) { __msXhr = null; detenerProgreso(); }
 });
+{% if auto_buscar %}
+document.addEventListener('DOMContentLoaded', function(){
+  setTimeout(function(){
+    const f = document.getElementById('search-form');
+    if (!f) return;
+    if (window.htmx) { htmx.trigger(f, 'submit'); }
+    else if (f.requestSubmit) { f.requestSubmit(); }
+    else { f.submit(); }
+  }, 60);
+});
+{% endif %}
 </script>
 </body>
 </html>

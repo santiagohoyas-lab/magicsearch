@@ -3139,25 +3139,21 @@ _TM_STOCK_CACHE = {}
 
 
 def _tm_fetch_html(url, timeout=10):
-    """Obtiene HTML de una ficha de TiendaMagia; Playwright solo si bloquea."""
+    """Obtiene HTML de una ficha de TiendaMagia sin depender de Chromium."""
+    # 1) Huella TLS de navegador (evita bloqueos tipo Cloudflare sin Playwright)
+    html = _curl_cffi_get(url, timeout=timeout)
+    if html:
+        return html
+    # 2) Petición directa estándar
     try:
         req = urllib.request.Request(url, headers=_HEADERS_NAVEGADOR)
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             html = resp.read().decode('utf-8', errors='ignore')
         if 'just a moment' in html[:4000].lower() or 'cf-browser-verification' in html[:4000].lower():
-            html = None
-    except urllib.error.HTTPError as e:
-        if e.code not in (403, 429, 503):
             return ''
-        html = None
+        return html
     except Exception:
-        html = None
-    if html is None:
-        try:
-            html = _tm_pw_fetch_html(url, wait_ms=500, timeout=10000)
-        except Exception:
-            return ''
-    return html
+        return '' 
 
 
 def _tm_stock_desde_html(html):
@@ -3217,26 +3213,27 @@ def _tm_completar_stock(items):
 
 
 def _buscar_en_sitio_tiendamagia(query):
-    """Busca en TiendaMagia (PrestaShop + ambjolisearch); Playwright solo si bloquea."""
+    """Busca en TiendaMagia (PrestaShop + ambjolisearch) sin depender de Chromium."""
     query_encoded = urllib.parse.quote(query)
     url = f"https://tiendamagia.com/es/module/ambjolisearch/jolisearch?s={query_encoded}"
-    html = None
-    try:
-        req = urllib.request.Request(url, headers=_HEADERS_NAVEGADOR)
-        with urllib.request.urlopen(req, timeout=12) as resp:
-            html = resp.read().decode('utf-8', errors='ignore')
-        if 'just a moment' in html[:4000].lower() or 'cf-browser-verification' in html[:4000].lower():
-            html = None
-    except urllib.error.HTTPError as e:
-        if e.code not in (403, 429, 503):
-            return f"Error TiendaMagia: HTTP {e.code}"
-    except Exception:
-        pass
+    html = _curl_cffi_get(url, timeout=12)
+    last_err = None
     if html is None:
         try:
-            html = _tm_pw_fetch_html(url, wait_ms=1200, timeout=12000)
+            req = urllib.request.Request(url, headers=_HEADERS_NAVEGADOR)
+            with urllib.request.urlopen(req, timeout=12) as resp:
+                html = resp.read().decode('utf-8', errors='ignore')
+            if 'just a moment' in html[:4000].lower() or 'cf-browser-verification' in html[:4000].lower():
+                html = None
+                last_err = 'Desafío de Cloudflare'
+        except urllib.error.HTTPError as e:
+            last_err = f'HTTP {e.code}'
+            if e.code not in (403, 429, 503):
+                return f"Error TiendaMagia: {last_err}"
         except Exception as e:
-            return f"Error TiendaMagia: {e}"
+            last_err = e
+    if html is None:
+        return f"Error TiendaMagia: {last_err or 'no se pudo obtener la página'}"
 
     soup = BeautifulSoup(html, 'html.parser')
     items = soup.select('article.product-miniature, .js-product-miniature')

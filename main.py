@@ -1,6 +1,7 @@
 import json
 import os
 import time
+import urllib.parse
 import threading
 from itertools import count
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -273,13 +274,59 @@ def _context(request: Request, **extra):
 
 
 @app.get('/', response_class=HTMLResponse)
-async def home(request: Request):
+async def home(request: Request,
+               q: str = '',
+               tiendas: List[str] = [],
+               solo_stock: Optional[str] = None,
+               ocultar_sin_precio: Optional[str] = None,
+               tipo: str = '',
+               precio_min: Optional[float] = None,
+               precio_max: Optional[float] = None,
+               orden: str = '',
+               vista: str = '',
+               gbp_modo: str = ''):
     prefs = obtener_prefs()
     # Por defecto al recargar: todas las tiendas de España, tipo Todos y búsqueda vacía
     prefs['filtro_tiendas'] = list(PAISES_TIENDAS.get('España', []))
     prefs['filtro_tipo'] = 'Todos'
     prefs['ultima_query'] = ''
-    return templates.TemplateResponse(request, 'index.html', _context(request, prefs=prefs, query=''))
+
+    params = request.query_params
+    auto_buscar = False
+    if params:
+        # URL compartible: precarga filtros sin cambiar el comportamiento por defecto sin params.
+        qv = (q or '').strip()
+        if 'q' in params:
+            prefs['ultima_query'] = qv
+        sel = [t for t in tiendas if t in TIENDAS]
+        if not sel:
+            raw = params.get('tiendas', '')
+            if raw:
+                sel = [t.strip() for t in raw.split(',') if t.strip() in TIENDAS]
+        if sel:
+            prefs['filtro_tiendas'] = sel
+        elif 'tiendas' in params:
+            prefs['filtro_tiendas'] = []
+        if 'solo_stock' in params:
+            prefs['filtro_solo_stock'] = str(solo_stock or params.get('solo_stock', '')) not in ('', '0', 'false', 'False', 'None')
+        if 'ocultar_sin_precio' in params:
+            prefs['ocultar_sin_precio'] = str(ocultar_sin_precio or params.get('ocultar_sin_precio', '')) not in ('', '0', 'false', 'False', 'None')
+        if tipo in TIPOS_PRODUCTO:
+            prefs['filtro_tipo'] = tipo
+        if precio_min is not None:
+            prefs['filtro_precio_min'] = float(precio_min or 0)
+        if precio_max is not None:
+            prefs['filtro_precio_max'] = float(precio_max or 0)
+        if orden in ORDENES:
+            prefs['filtro_orden'] = orden
+        if vista in VISTAS:
+            prefs['filtro_vista'] = vista
+        if gbp_modo in ('auto', 'manual'):
+            prefs['gbp_modo'] = gbp_modo
+        auto_buscar = bool(qv)
+
+    return templates.TemplateResponse(request, 'index.html', _context(
+        request, prefs=prefs, query=prefs.get('ultima_query', ''), auto_buscar=auto_buscar))
 
 
 @app.get('/progreso')
@@ -522,7 +569,7 @@ def buscar(request: Request,
             gg.append(p)
         grupos_out.append(gg)
 
-    return templates.TemplateResponse(request, 'partials/results.html', _context(
+    resp = templates.TemplateResponse(request, 'partials/results.html', _context(
         request,
         resultados=filtrados,
         grupos=grupos_out,
@@ -532,6 +579,29 @@ def buscar(request: Request,
         total_filtrado=len(filtrados),
         error=error,
     ))
+    q_share = (query or _estado.get('query','') or '').strip()
+    params = [('q', q_share)]
+    for tname in (prefs.get('filtro_tiendas') or []):
+        if tname in TIENDAS:
+            params.append(('tiendas', tname))
+    if prefs.get('filtro_solo_stock'):
+        params.append(('solo_stock', '1'))
+    if prefs.get('ocultar_sin_precio'):
+        params.append(('ocultar_sin_precio', '1'))
+    if prefs.get('filtro_tipo') and prefs.get('filtro_tipo') != 'Todos':
+        params.append(('tipo', prefs.get('filtro_tipo')))
+    if float(prefs.get('filtro_precio_min') or 0) > 0:
+        params.append(('precio_min', str(prefs.get('filtro_precio_min'))))
+    if float(prefs.get('filtro_precio_max') or 0) > 0:
+        params.append(('precio_max', str(prefs.get('filtro_precio_max'))))
+    if prefs.get('filtro_orden') and prefs.get('filtro_orden') != ORDENES[0]:
+        params.append(('orden', prefs.get('filtro_orden')))
+    if prefs.get('filtro_vista') and prefs.get('filtro_vista') != VISTAS[0]:
+        params.append(('vista', prefs.get('filtro_vista')))
+    if prefs.get('gbp_modo') and prefs.get('gbp_modo') != 'auto':
+        params.append(('gbp_modo', prefs.get('gbp_modo')))
+    resp.headers['HX-Push-Url'] = '/?' + urllib.parse.urlencode(params, doseq=True)
+    return resp
 
 
 @app.post('/mas_tienda', response_class=HTMLResponse)
