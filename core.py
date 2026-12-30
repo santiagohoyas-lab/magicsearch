@@ -11,7 +11,7 @@ GBP_A_EUR_DEFECTO = 1.15
 GBP_AUTO_TTL = 6 * 60 * 60
 TIPOS_PRODUCTO = ["Todos", "Libro", "Vídeo/DVD", "Descarga digital", "Accesorio/Truco"]
 ORDENES = ["Nombre (A-Z)", "Precio (menor a mayor)", "Precio (mayor a menor)", "Tienda"]
-VISTAS = ["Agrupada por producto", "Tarjetas"]
+VISTAS = ["Agrupada por producto"]
 
 # cache simple en memoria para tipo de cambio
 _gbp_cache = {"ts": 0.0, "rate": None, "fuente": None}

@@ -206,14 +206,7 @@
             <p class="text-xs text-slate-500 mt-1">0 = sin límite.</p>
           </div>
 
-          <div>
-            <label class="block text-sm font-semibold text-slate-700 mb-1">Vista</label>
-            <div class="space-y-1 text-sm">
-              {% for v in vistas %}
-              <label class="flex items-center gap-2"><input type="radio" name="vista" value="{{ v }}" {% if prefs.filtro_vista==v %}checked{% endif %}> {{ v }}</label>
-              {% endfor %}
-            </div>
-          </div>
+          <input type="hidden" name="vista" value="Agrupada por producto">
 
           <button type="button" onclick="resetFilters()" class="w-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium py-2.5 rounded-xl transition">Restablecer filtros</button>
           </div>
@@ -391,7 +384,7 @@ function msGuardarPrefs() {
       max_por_tienda: f.querySelector('[name=max_por_tienda]')?.value || '0',
       precio_min: f.querySelector('[name=precio_min]')?.value || '0',
       precio_max: f.querySelector('[name=precio_max]')?.value || '0',
-      vista: (f.querySelector('[name=vista]:checked') || {}).value || 'Agrupada por producto',
+      vista: 'Agrupada por producto',
       gbp_modo: (f.querySelector('[name=gbp_modo]:checked') || {}).value || 'auto',
       gbp_a_eur_manual: f.querySelector('[name=gbp_a_eur_manual]')?.value || '1.15',
       rapida: !!f.querySelector('[name=rapida]')?.checked,
@@ -419,7 +412,8 @@ function msCargarPrefs() {
     setVal('max_por_tienda', p.max_por_tienda);
     setVal('precio_min', p.precio_min);
     setVal('precio_max', p.precio_max);
-    if (p.vista) setRadio('vista', p.vista);
+    // Vista fija: siempre agrupada por producto.
+    const vistaEl = f.querySelector('[name=vista]'); if (vistaEl) vistaEl.value = 'Agrupada por producto';
     if (p.gbp_modo) setRadio('gbp_modo', p.gbp_modo);
     setVal('gbp_a_eur_manual', p.gbp_a_eur_manual);
     // Modo normal fuerza forzar/rapida y oculta opciones; solo restaurar en modo experto.
@@ -464,7 +458,7 @@ function resetFilters() {
   f.querySelector('[name=precio_max]').value = 0;
   f.querySelector('[name=orden]').value = 'Nombre (A-Z)';
   f.querySelector('[name=max_por_tienda]').value = 0;
-  f.querySelectorAll('[name=vista]').forEach(r=>r.checked = (r.value==='Agrupada por producto'));
+  const vistaEl = f.querySelector('[name=vista]'); if (vistaEl) vistaEl.value = 'Agrupada por producto';
   f.querySelectorAll('[name=gbp_modo]').forEach(r=>r.checked = (r.value==='auto'));
   f.querySelector('[name=gbp_a_eur_manual]').value = 1.15;
   f.querySelector('[name=q]').value = '';
