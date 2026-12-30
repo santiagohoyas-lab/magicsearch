@@ -1961,9 +1961,26 @@ def _coincide_termino(texto, termino):
         return False
 
     def _coincide_termino_simple(texto_norm, termino_norm):
-        partes = [re.escape(w) for w in termino_norm.split() if w]
-        if not partes:
+        def _raiz_plural(w):
+            # Tolerancia simple singular/plural (ES/EN) para mejorar recall.
+            if len(w) >= 5 and w.endswith('es') and w not in ('jueves', 'lunes', 'martes', 'miercoles'):
+                return w[:-2]
+            if len(w) >= 4 and w.endswith('s') and not w.endswith(('ss', 'us', 'is')):
+                return w[:-1]
+            return w
+
+        palabras = [w for w in termino_norm.split() if w]
+        if not palabras:
             return False
+        partes = []
+        for w in palabras:
+            root = _raiz_plural(w)
+            if root != w and len(root) >= 3:
+                partes.append(re.escape(root) + r'(?:es|s)?')
+            elif len(w) >= 4:
+                partes.append(re.escape(w) + r'(?:es|s)?')
+            else:
+                partes.append(re.escape(w))
         patron = (r'(?<![a-z0-9])' + r'[^a-z0-9]*'.join(partes)
                   + r'(?![a-z0-9])')
         if re.search(patron, texto_norm):
@@ -1971,6 +1988,12 @@ def _coincide_termino(texto, termino):
         compact = re.sub(r'[^a-z0-9]', '', termino_norm)
         if len(compact) >= 5:
             patron_flexible = r'(?<![a-z0-9])' + r'\s*'.join(re.escape(c) for c in compact) + r'(?![a-z0-9])'
+            if re.search(patron_flexible, texto_norm):
+                return True
+        # Variante compacta tolerando plural simple al final
+        compact_root = _raiz_plural(compact)
+        if compact_root != compact and len(compact_root) >= 5:
+            patron_flexible = r'(?<![a-z0-9])' + r'\s*'.join(re.escape(c) for c in compact_root) + r'(?:es|s)?' + r'(?![a-z0-9])'
             if re.search(patron_flexible, texto_norm):
                 return True
         if len(termino_norm) >= 6 and re.search(r'[a-z]\d|\d[a-z]', termino_norm):

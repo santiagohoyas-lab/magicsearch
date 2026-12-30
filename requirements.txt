@@ -1,7 +1,6 @@
 ﻿requests
 beautifulsoup4
 streamlit
-playwright
 openpyxl
 pandas
 fastapi

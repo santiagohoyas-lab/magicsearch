@@ -14,14 +14,15 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 import scraper
-scraper.iniciar_instalacion_chromium()
+# Chromium/Playwright ya no se preinstala: los scrapers principales usan HTTP/Typesense/catálogo.
+# scraper.iniciar_instalacion_chromium()
 scraper._lanzar_sync_catalogo_magilandia()
 from scraper import (BUSCADORES_TIENDAS, buscar_en_tienda, config_tienda,
                      estado_ultima_busqueda, obtener_detalles_producto,
                      reiniciar_estado_busqueda)
 from core import (TIPOS_PRODUCTO, ORDENES, VISTAS, GBP_A_EUR_DEFECTO,
                   agrupar_productos, deduplicar_ofertas, es_en_stock,
-                                filtrar_productos, gbp_a_eur, ordenar_productos, precio_eur_aprox,
+                  filtrar_productos, formatear_precio_display, gbp_a_eur, ordenar_productos, precio_eur_aprox,
                   precio_num, tipo_producto)
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -667,6 +668,10 @@ async def detalle(request: Request, url: str = '', tienda: str = '', nombre: str
         detalles = {}
     if not detalles.get('titulo'):
         detalles['titulo'] = nombre or 'Ficha del producto'
+    if detalles.get('precio_detalle'):
+        detalles['precio_detalle'] = formatear_precio_display(detalles.get('precio_detalle'))
+    if detalles.get('precio'):
+        detalles['precio'] = formatear_precio_display(detalles.get('precio'))
     return templates.TemplateResponse(request, 'partials/detail.html', {'request': request, 'd': detalles, 'url': url, 'tienda': tienda, 'nombre': nombre, 'tienda_pais': TIENDA_PAIS, 'pais_bandera': PAIS_BANDERA})
 
 
