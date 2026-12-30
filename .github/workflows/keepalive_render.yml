@@ -2,10 +2,11 @@ name: Keepalive Render
 
 on:
   schedule:
-    # Cada 15 min de 09:00 a 11:45 hora España peninsular (CET, UTC+1) = 08:00-10:45 UTC.
-    # Nota: en horario de verano (CEST, UTC+2) se ejecutará una hora más tarde (10:00-12:45).
-    - cron: '*/15 8-10 * * *'
-    # 12:00 hora España peninsular (CET, UTC+1).
+    # Unión de ventanas CET/CEST para cubrir 09:00-12:00 hora España todo el año.
+    # CET (UTC+1, invierno): 09:00-12:00 local = 08:00-11:00 UTC.
+    # CEST (UTC+2, verano):  09:00-12:00 local = 07:00-10:00 UTC.
+    # El paso filtra la hora real de España para no ejecutar fuera de 09:00-12:00.
+    - cron: '*/15 7-10 * * *'
     - cron: '0 11 * * *'
   workflow_dispatch:
 
@@ -16,4 +17,14 @@ jobs:
     steps:
       - name: Ping health
         run: |
+          hour=$(TZ=Europe/Madrid date +%H)
+          min=$(TZ=Europe/Madrid date +%M)
+          total=$((10#$hour * 60 + 10#$min))
+          start=$((9 * 60))
+          end=$((12 * 60))
+          if [ "$total" -lt "$start" ] || [ "$total" -gt "$end" ]; then
+            echo "Fuera de ventana España (${hour}:${min}). Saltando."
+            exit 0
+          fi
+          echo "Dentro de ventana España (${hour}:${min}). Haciendo ping..."
           curl -fsS -m 20 https://magicsearch-oryw.onrender.com/health || true
