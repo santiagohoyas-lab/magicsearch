@@ -126,17 +126,22 @@
 
     async function ping() {
       tries++;
-      // no-cors: basta con que Render responda (aunque sea opaco) para saber que despertó.
-      // Evita el doble tiempo de espera del intento CORS + no-cors en serie.
+      // CORS normal: podemos leer la respuesta y verificar que devuelve {"ok":true}
       try {
-        await fetch(HEALTH_URL, { cache: 'no-store', mode: 'no-cors' });
-        done = true;
-        card.classList.add('ok');
-        badgeEl.textContent = 'Servidor listo';
-        statusEl.textContent = '¡Listo! Entrando en MagicSearch…';
-        hintEl.textContent = 'Redirigiendo a la aplicación.';
-        setTimeout(() => { window.location.href = APP_URL; }, 700);
-        return true;
+        const res = await fetch(HEALTH_URL, { cache: 'no-store', mode: 'cors' });
+        if (res.ok) {
+          const data = await res.json().catch(() => ({}));
+          if (data.ok === true) {
+            done = true;
+            card.classList.add('ok');
+            badgeEl.textContent = 'Servidor listo';
+            statusEl.textContent = '¡Listo! Entrando en MagicSearch…';
+            hintEl.textContent = 'Redirigiendo a la aplicación.';
+            setTimeout(() => { window.location.href = APP_URL; }, 700);
+            return true;
+          }
+        }
+        return false;
       } catch (e) {
         return false;
       }
