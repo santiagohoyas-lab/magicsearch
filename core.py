@@ -59,6 +59,16 @@ def gbp_a_eur(modo='auto', manual=None):
     return manual_v, 'respaldo manual'
 
 
+def formatear_precio_display(precio):
+    """Normaliza el precio para mostrar decimales con coma."""
+    p = (precio or '').strip()
+    if not p or p.lower() == 'consultar':
+        return p or 'Consultar'
+    # Convierte separador decimal punto -> coma (12.34 -> 12,34, $44.00 USD -> $44,00 USD).
+    p = re.sub(r'(\d+)\.(\d{2})(?!\d)', r'\1,\2', p)
+    return p
+
+
 def precio_num(precio, gbp_rate=None):
     if not precio:
         return None
@@ -166,7 +176,9 @@ def filtrar_productos(productos, tiendas, solo_stock=False, precio_min=0.0, prec
                 continue
             if pmax > 0 and n > pmax:
                 continue
-        filtrados.append(prod)
+        p = dict(prod)
+        p['precio'] = formatear_precio_display(p.get('precio', ''))
+        filtrados.append(p)
     return filtrados
 
 

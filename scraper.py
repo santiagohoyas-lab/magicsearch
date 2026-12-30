@@ -1578,7 +1578,7 @@ def _construir_cache_magos_artesanos(cache_file):
         # Precio real desde ShopFactory (sólo aplica descuentos vigentes)
         registro = mapa_precios.get('P' + sku)
         if registro is not None:
-            precio = f"{_magos_precio_real(registro, ahora):.2f} {currency}"
+            precio = f"{_magos_precio_real(registro, ahora):.2f}".replace('.', ',') + f" {currency}"
 
         imagen = item.get('image', '')
         if isinstance(imagen, list):
