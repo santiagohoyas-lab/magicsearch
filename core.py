@@ -10,7 +10,7 @@ from scraper import _normalizar
 GBP_A_EUR_DEFECTO = 1.15
 GBP_AUTO_TTL = 6 * 60 * 60
 TIPOS_PRODUCTO = ["Todos", "Libro", "Vídeo/DVD", "Descarga digital", "Accesorio/Truco"]
-ORDENES = ["Precio (menor a mayor)", "Precio (mayor a menor)", "Nombre (A-Z)", "Tienda"]
+ORDENES = ["Precio (menor a mayor)", "Precio (mayor a menor)", "Mejor precio por tienda", "Nombre (A-Z)", "Tienda"]
 VISTAS = ["Agrupada por producto"]
 
 # cache simple en memoria para tipo de cambio
@@ -214,6 +214,57 @@ def ordenar_productos(productos, orden, gbp_rate=None):
         items.sort(key=lambda p: (precio_num(p.get('precio'), gbp_rate) is None,
                                   -(precio_num(p.get('precio'), gbp_rate) if precio_num(p.get('precio'), gbp_rate) is not None else -10**9),
                                   (p.get('nombre') or '').lower()))
+    elif orden == "Mejor precio por tienda":
+        # Real dedupe: primero deduplicar por (tienda, nombre normalizado) quedándose
+        # con la variante más barata de cada producto en cada tienda.
+        # Luego, para cada tienda, elegir su producto más barato y ordenar tiendas por ese precio.
+        from scraper import _normalizar
+        import re as _re2
+        
+        # Paso 1: dedupe por tienda + nombre normalizado (mantener precio más bajo)
+        vistos = {}
+        deduped = []
+        for p in items:
+            tienda = (p.get('tienda') or '').strip()
+            if not tienda:
+                continue
+            nombre = _normalizar(p.get('nombre') or '')
+            nombre = _re2.sub(r'[^a-z0-9]+', ' ', nombre).strip()
+            precio = precio_num(p.get('precio'), gbp_rate)
+            if precio is None:
+                # Productos sin precio: mantenerlos pero no participan en el ranking
+                deduped.append(p)
+                continue
+            key = (tienda.lower(), nombre)
+            if key not in vistos or precio < vistos[key][0]:
+                vistos[key] = (precio, p)
+        
+        # Añadir los productos deduplicados con precio
+        for precio, p in vistos.values():
+            deduped.append(p)
+        
+        # Paso 2: para cada tienda, encontrar su producto más barato
+        mejor_por_tienda = {}
+        for p in deduped:
+            tienda = (p.get('tienda') or '').strip()
+            if not tienda:
+                continue
+            precio = precio_num(p.get('precio'), gbp_rate)
+            if precio is None:
+                continue
+            if tienda not in mejor_por_tienda or precio < mejor_por_tienda[tienda][0]:
+                mejor_por_tienda[tienda] = (precio, p)
+        
+        # Ordenar las mejores ofertas por precio ascendente
+        mejores = [v[1] for v in sorted(mejor_por_tienda.values(), key=lambda x: x[0])]
+        
+        # Añadir el resto (productos sin precio o tiendas ya representadas) al final
+        tiendas_representadas = set(mejor_por_tienda.keys())
+        resto = [p for p in deduped 
+                 if (p.get('tienda') or '').strip() not in tiendas_representadas 
+                 or precio_num(p.get('precio'), gbp_rate) is None]
+        resto.sort(key=lambda p: ((p.get('tienda') or '').lower(), (p.get('nombre') or '').lower()))
+        return mejores + resto
     elif orden == "Tienda":
         items.sort(key=lambda p: ((p.get('tienda') or '').lower(), (p.get('nombre') or '').lower()))
     else:

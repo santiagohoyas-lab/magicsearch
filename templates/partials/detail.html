@@ -3,12 +3,12 @@
     {% if d.imagen %}
       <img src="{{ d.imagen }}" alt="{{ d.titulo or nombre or 'Producto' }}" class="w-full rounded-xl border border-slate-200 bg-white object-contain">
     {% else %}
-      <div class="w-full aspect-square bg-slate-100 rounded-xl flex items-center justify-center text-slate-400">Sin imagen</div>
+      <div class="w-full aspect-square bg-slate-100 rounded-xl flex items-center justify-center text-slate-400" aria-hidden="true">Sin imagen</div>
     {% endif %}
     <div class="mt-4 space-y-2 text-sm">
       <div><span class="font-semibold">Tienda:</span>
         {% set pais = tienda_pais.get(tienda,'') %}
-        {% if pais_bandera.get(pais) %}<img src="{{ pais_bandera.get(pais) }}" class="inline w-5 h-3.5 object-cover rounded-sm border border-slate-200 mr-1" alt="">{% endif %}
+        {% if pais_bandera.get(pais) %}<img src="{{ pais_bandera.get(pais) }}" class="inline w-5 h-3.5 object-cover rounded-sm border border-slate-200 mr-1" alt="Bandera de {{ pais }}">{% endif %}
         {{ tienda }}
       </div>
       {% if d.precio %}<div><span class="font-semibold">Precio:</span> <span class="text-green-700 font-bold">{{ d.precio }}</span></div>{% endif %}
@@ -17,8 +17,8 @@
       {% if d.año_edicion %}<div><span class="font-semibold">Año:</span> {{ d.año_edicion }}</div>{% endif %}
       {% if d.categorias %}<div><span class="font-semibold">Categorías:</span> {{ d.categorias }}</div>{% endif %}
       {% if d.sku %}<div><span class="font-semibold">SKU:</span> {{ d.sku }}</div>{% endif %}
-      {% if d.nota_disponibilidad %}<div class="text-amber-700">{{ d.nota_disponibilidad }}</div>{% endif %}
-      {% if url %}<a href="{{ url }}" target="_blank" rel="noopener" class="inline-block mt-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-medium">🔗 Ver en tienda</a>{% endif %}
+      {% if d.nota_disponibilidad %}<div class="text-amber-700" aria-live="polite">{{ d.nota_disponibilidad }}</div>{% endif %}
+      {% if url %}<a href="{{ url }}" target="_blank" rel="noopener noreferrer" class="inline-block mt-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-medium" aria-label="Ver producto en {{ tienda }}">🔗 Ver en tienda</a>{% endif %}
     </div>
   </div>
   <div class="md:col-span-2 space-y-4">
@@ -33,11 +33,11 @@
     {% if d.descripcion_completa %}
       <div>
         <h4 class="font-semibold text-slate-700 mb-1">Descripción completa</h4>
-        <div class="text-slate-600 whitespace-pre-line text-sm leading-relaxed max-h-[50vh] overflow-auto pr-2">{{ d.descripcion_completa }}</div>
+        <div class="text-slate-600 whitespace-pre-line text-sm leading-relaxed max-h-[50vh] overflow-auto pr-2" role="region" aria-label="Descripción completa del producto">{{ d.descripcion_completa }}</div>
       </div>
     {% endif %}
     {% if not d.descripcion_corta and not d.descripcion_completa %}
-      <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 text-slate-600">
+      <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 text-slate-600" role="status">
         No se pudo extraer la descripción completa desde la tienda, pero puedes ver el producto en su web.
       </div>
     {% endif %}

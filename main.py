@@ -14,13 +14,17 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-import scraper
-# Chromium/Playwright ya no se preinstala: los scrapers principales usan HTTP/Typesense/catálogo.
-# scraper.iniciar_instalacion_chromium()
-scraper._lanzar_sync_catalogo_magilandia()
-from scraper import (BUSCADORES_TIENDAS, buscar_en_tienda, config_tienda,
-                     estado_ultima_busqueda, obtener_detalles_producto,
-                     reiniciar_estado_busqueda)
+from scrapers import (BUSCADORES_TIENDAS, buscar_en_tienda, config_tienda,
+                      estado_ultima_busqueda, obtener_detalles_producto,
+                      reiniciar_estado_busqueda, _lanzar_sync_catalogo_magilandia,
+                      _lanzar_sync_catalogo_closeupmagicshop,
+                      _lanzar_sync_catalogo_magia_estudio,
+                      info_catalogo_magilandia, _cargar_catalogo_magilandia,
+                      CONFIG_POR_DEFECTO, CONFIG_TIENDAS)
+
+_lanzar_sync_catalogo_magilandia()
+_lanzar_sync_catalogo_closeupmagicshop()
+_lanzar_sync_catalogo_magia_estudio()
 from core import (TIPOS_PRODUCTO, ORDENES, VISTAS, GBP_A_EUR_DEFECTO,
                   agrupar_productos, deduplicar_ofertas, es_en_stock,
                   filtrar_productos, formatear_precio_display, gbp_a_eur, ordenar_productos, precio_eur_aprox,
@@ -31,7 +35,7 @@ PREFERENCIAS_FILE = os.path.join(BASE_DIR, 'preferencias.json')
 CACHE_FILE = os.path.join(BASE_DIR, 'cache_busquedas.json')
 CACHE_TTL = 1800
 
-TIENDAS = [nombre for nombre, _ in BUSCADORES_TIENDAS]
+TIENDAS = list(BUSCADORES_TIENDAS.keys())
 PAISES_TIENDAS = {
     'España': [
         'La Magia del Sur', 'As de Magia', 'Magos Artesanos', 'Magia Estudio',
@@ -63,16 +67,21 @@ templates = Jinja2Templates(directory=os.path.join(BASE_DIR, 'templates'))
 templates.env.globals['APP_VERSION'] = APP_VERSION
 
 
-def add_no_cache_headers(response):
+from starlette.middleware.base import BaseHTTPMiddleware
+
+
+class NoCacheHeadersMiddleware(BaseHTTPMiddleware):
     """Añadir headers anti-cache a respuestas HTML."""
-    if response.headers.get('content-type', '').startswith('text/html'):
-        response.headers['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0'
-        response.headers['Pragma'] = 'no-cache'
-        response.headers['Expires'] = '0'
-    return response
+    async def dispatch(self, request, call_next):
+        response = await call_next(request)
+        if response.headers.get('content-type', '').startswith('text/html'):
+            response.headers['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0'
+            response.headers['Pragma'] = 'no-cache'
+            response.headers['Expires'] = '0'
+        return response
 
 
-app.middleware('http')(add_no_cache_headers)
+app.add_middleware(NoCacheHeadersMiddleware)
 
 # cache de búsqueda en memoria + disco
 _cache = {}
@@ -369,7 +378,7 @@ async def sugerencias(q: str = '', limit: int = 10):
         return []
     q = q.strip().lower()
     # Cargar catálogo Magilandia (en memoria)
-    cat = scraper._cargar_catalogo_magilandia() or []
+    cat = _cargar_catalogo_magilandia() or []
     sugerencias_set = set()
     for p in cat:
         nombre = (p.get('nombre') or '').strip()
@@ -510,9 +519,10 @@ def buscar(request: Request,
     por_tienda_full = {}
     limite_por_tienda = {}
     orden_tiendas = []
-    activos = [(n, fn) for n, fn in BUSCADORES_TIENDAS if n in set(prefs['filtro_tiendas'])]
-    old_default = dict(scraper.CONFIG_POR_DEFECTO)
-    old_cfg = {k: dict(v) for k, v in scraper.CONFIG_TIENDAS.items()}
+    activos = [(n, fn) for n, fn in BUSCADORES_TIENDAS.items() if n in set(prefs['filtro_tiendas'])]
+    from scrapers.base import CONFIG_POR_DEFECTO, CONFIG_TIENDAS
+    old_default = dict(CONFIG_POR_DEFECTO)
+    old_cfg = {k: dict(v) for k, v in CONFIG_TIENDAS.items()}
 
     if not query:
         # solo re-filtrar si ya hay resultados
@@ -529,12 +539,12 @@ def buscar(request: Request,
     else:
         reiniciar_estado_busqueda()
         # modo rápido: menos espera por tienda lenta
-        old_default = dict(scraper.CONFIG_POR_DEFECTO)
-        old_cfg = {k: dict(v) for k, v in scraper.CONFIG_TIENDAS.items()}
+        old_default = dict(CONFIG_POR_DEFECTO)
+        old_cfg = {k: dict(v) for k, v in CONFIG_TIENDAS.items()}
         if rapida:
-            scraper.CONFIG_POR_DEFECTO['timeout'] = 10
-            scraper.CONFIG_POR_DEFECTO['retries'] = 0
-            for cfg in scraper.CONFIG_TIENDAS.values():
+            CONFIG_POR_DEFECTO['timeout'] = 10
+            CONFIG_POR_DEFECTO['retries'] = 0
+            for cfg in CONFIG_TIENDAS.values():
                 cfg['timeout'] = min(int(cfg.get('timeout', 10)), 10)
                 cfg['retries'] = 0
         pendientes = []
@@ -583,7 +593,7 @@ def buscar(request: Request,
                             item = {'tienda': nombre, 'n': len(res), 'mostrados': len(mostrados), 'estado': 'ok',
                                     'segundos': info_tienda.get('segundos'), 'intentos': info_tienda.get('intentos')}
                             if nombre == 'Magilandia':
-                                info_cat = scraper.info_catalogo_magilandia()
+                                info_cat = info_catalogo_magilandia()
                                 item['fuente'] = 'Catálogo local'
                                 item['actualizado'] = info_cat.get('updated_at') or ''
                             elif nombre == 'Magos Artesanos':
@@ -625,8 +635,8 @@ def buscar(request: Request,
         })
         _progreso_finalizar(rid)
         if rapida:
-            scraper.CONFIG_POR_DEFECTO.clear(); scraper.CONFIG_POR_DEFECTO.update(old_default)
-            scraper.CONFIG_TIENDAS.clear(); scraper.CONFIG_TIENDAS.update(old_cfg)
+            CONFIG_POR_DEFECTO.clear(); CONFIG_POR_DEFECTO.update(old_default)
+            CONFIG_TIENDAS.clear(); CONFIG_TIENDAS.update(old_cfg)
 
     # si no hubo búsqueda nueva pero hay estado
     if not resumen and _estado.get('resumen'):

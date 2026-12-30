@@ -25,4 +25,37 @@ jobs:
           pip install -r requirements.txt
 
       - name: Smoke test web (mockeado, sin red ni Playwright)
-        run: python tests/test_smoke_web.py
+        run: python -m pytest tests/test_smoke_web.py -v
+
+  playwright:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Preparar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Instalar dependencias del sistema
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libnss3 libnspr4 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2
+
+      - name: Instalar dependencias Python
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install playwright pytest-playwright
+
+      - name: Instalar navegadores Playwright
+        run: playwright install --with-deps chromium
+
+      - name: Playwright integration tests
+        run: python -m pytest tests/test_playwright.py -v
+        env:
+          # Variables necesarias para que los scrapers funcionen en CI
+          MAGICSEARCH_TIMEOUT: "30"
+          MAGICSEARCH_RETRIES: "1"

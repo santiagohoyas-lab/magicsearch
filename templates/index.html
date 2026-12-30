@@ -34,19 +34,20 @@
       <!-- Sidebar / filtros -->
       <aside id="sidebar" class="lg:col-span-4 xl:col-span-3">
         <div class="mb-2">
-          <button type="button" onclick="document.getElementById('filters-body').classList.toggle('hidden');this.querySelector('span').textContent=document.getElementById('filters-body').classList.contains('hidden')?'Mostrar filtros':'Ocultar filtros'" class="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 text-sm font-semibold text-slate-700 shadow-sm flex justify-between items-center">
-            <span>Mostrar filtros</span> <span class="text-slate-400">⚙️</span>
+          <button type="button" onclick="document.getElementById('filters-body').classList.toggle('hidden');this.querySelector('span').textContent=document.getElementById('filters-body').classList.contains('hidden')?'Mostrar filtros':'Ocultar filtros'" class="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 text-sm font-semibold text-slate-700 shadow-sm flex justify-between items-center" aria-expanded="false" aria-controls="filters-body">
+            <span>Mostrar filtros</span> <span class="text-slate-400" aria-hidden="true">⚙️</span>
           </button>
         </div>
         <form id="search-form" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 lg:sticky lg:top-4 space-y-4"
-              hx-post="/buscar" hx-target="#results" hx-indicator="#loading" hx-disabled-elt="#btn-buscar" hx-swap="innerHTML">
+              hx-post="/buscar" hx-target="#results" hx-indicator="#loading" hx-disabled-elt="#btn-buscar" hx-swap="innerHTML" novalidate>
           <div>
-            <label class="block text-sm font-semibold text-slate-700 mb-1">¿Qué buscas?</label>
+            <label class="block text-sm font-semibold text-slate-700 mb-1" for="q-input">¿Qué buscas?</label>
             <div class="flex gap-2">
               <input name="q" id="q-input" list="q-sugerencias" value="{{ query or '' }}" placeholder="Ej: invisible deck, tamariz..."
-                     class="w-full rounded-xl border-slate-300 border px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                     autocomplete="off" />
+                     class="w-full rounded-xl border-slate-300 border px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+                     autocomplete="off" aria-describedby="q-hint" />
               <datalist id="q-sugerencias"></datalist>
+              <span id="q-hint" class="sr-only">Escribe al menos 2 caracteres para ver sugerencias</span>
             </div>
           </div>
 
@@ -100,17 +101,24 @@
           <button id="btn-buscar" type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-400 text-white font-semibold py-2.5 rounded-xl shadow-sm transition flex items-center justify-center gap-2">
             <span>Buscar</span>
           </button>
-          <div id="loading" class="htmx-indicator">
+          <div id="loading" class="htmx-indicator" aria-live="polite" aria-atomic="true" role="status">
             <div class="bg-indigo-50 border border-indigo-200 text-indigo-800 rounded-xl p-3 flex items-start gap-3">
-              <svg class="animate-spin h-5 w-5 text-indigo-600 mt-0.5 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+              <svg class="animate-spin h-5 w-5 text-indigo-600 mt-0.5 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" aria-hidden="true">
                 <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                 <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
               </svg>
               <div class="flex-1 min-w-0">
                 <div class="font-semibold text-sm" id="loading-title">Buscando productos...</div>
                 <div class="text-xs text-indigo-600 mt-0.5" id="loading-sub">Consultando tiendas seleccionadas. Esto puede tardar unos segundos.</div>
+                <div class="mt-1" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Progreso de búsqueda">
+                  <div class="h-1.5 w-full bg-indigo-100 rounded-full overflow-hidden">
+                    <div id="loading-bar" class="h-full bg-indigo-600 rounded-full transition-all duration-500" style="width:0%"></div>
+                  </div>
+                  <div class="text-xs text-slate-500 mt-1" id="loading-last">Consultando tiendas en paralelo...</div>
+                  <div class="text-sm font-semibold text-indigo-700 mt-2" id="loading-counter">Quedan 0 de 0 tiendas por buscar</div>
+                </div>
               </div>
-              <button type="button" onclick="detenerBusqueda()" class="shrink-0 px-3 py-1.5 text-xs font-semibold bg-white border border-red-200 text-red-700 rounded-lg hover:bg-red-50">Detener</button>
+              <button type="button" onclick="detenerBusqueda()" class="shrink-0 px-3 py-1.5 text-xs font-semibold bg-white border border-red-200 text-red-700 rounded-lg hover:bg-red-50" aria-label="Detener búsqueda">Detener</button>
             </div>
           </div>
 
@@ -172,12 +180,11 @@
           </div>
 
           <div id="tipo-block" class="expert-only hidden">
-            <label class="block text-sm font-semibold text-slate-700 mb-1">Tipo de producto</label>
+            <label class="block text-sm font-semibold text-slate-700 mb-1" for="select-tipo">Tipo de producto</label>
             <select name="tipo" id="select-tipo" class="w-full rounded-xl border-slate-300 border px-3 py-2">
               {% for t in tipos_producto %}<option value="{{ t }}" {% if prefs.filtro_tipo==t %}selected{% endif %}>{{ t }}</option>{% endfor %}
             </select>
           </div>
-          <input type="hidden" name="tipo" id="hidden-tipo" value="Todos">
 
           <div class="grid grid-cols-2 gap-3">
             <div>
@@ -221,22 +228,22 @@
       </aside>
 
       <!-- Resultados -->
-      <section id="results-panel" class="lg:col-span-8 xl:col-span-9">
+      <section id="results-panel" class="lg:col-span-8 xl:col-span-9" aria-live="polite" aria-atomic="false">
         <div id="results-toolbar" class="hidden bg-white border border-indigo-200 rounded-2xl shadow-sm px-4 py-3 mb-4 flex items-center justify-between gap-3 flex-wrap">
           <div class="flex items-center gap-2 text-sm text-slate-600 min-w-0">
             <span class="font-semibold text-indigo-700">Resultados</span>
             <span id="results-toolbar-q" class="truncate"></span>
           </div>
           <div class="flex items-center gap-2 shrink-0">
-            <button id="btn-progreso" type="button" onclick="abrirProgreso()" class="hidden px-3 py-2 rounded-xl bg-white border border-indigo-200 text-indigo-700 hover:bg-indigo-50 text-sm font-semibold transition">
+            <button id="btn-progreso" type="button" onclick="abrirProgreso()" class="hidden px-3 py-2 rounded-xl bg-white border border-indigo-200 text-indigo-700 hover:bg-indigo-50 text-sm font-semibold transition" aria-label="Ver progreso detallado de la búsqueda">
               📊 Progreso de búsqueda
             </button>
-            <button type="button" onclick="volverABusqueda()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition">
+            <button type="button" onclick="volverABusqueda()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition" aria-label="Volver a la pantalla de búsqueda">
               ← Volver a búsqueda
             </button>
           </div>
         </div>
-        <div id="results">
+        <div id="results" role="region" aria-label="Resultados de la búsqueda">
           {% include 'partials/results.html' %}
         </div>
       </section>
@@ -244,31 +251,31 @@
   </div>
 
   <!-- Modal progreso -->
-  <div id="progress-modal" class="hidden fixed inset-0 bg-black/50 z-50 p-4 overflow-auto" onclick="if(event.target===this) cerrarProgreso()">
+  <div id="progress-modal" class="hidden fixed inset-0 bg-black/50 z-50 p-4 overflow-auto" onclick="if(event.target===this) cerrarProgreso()" role="dialog" aria-modal="true" aria-labelledby="progress-modal-title">
     <div class="max-w-xl mx-auto bg-white rounded-2xl shadow-xl my-8">
       <div class="flex justify-between items-center p-4 border-b">
-        <h3 class="font-bold text-lg">📊 Progreso de búsqueda</h3>
-        <button onclick="cerrarProgreso()" class="text-slate-500 hover:text-slate-800 text-2xl leading-none">&times;</button>
+        <h3 id="progress-modal-title" class="font-bold text-lg">📊 Progreso de búsqueda</h3>
+        <button onclick="cerrarProgreso()" class="text-slate-500 hover:text-slate-800 text-2xl leading-none" aria-label="Cerrar modal de progreso">&times;</button>
       </div>
       <div class="p-4">
-        <div id="prog-counter" class="text-base font-semibold text-indigo-700">Sin búsqueda en curso</div>
-        <div class="mt-2 h-2.5 w-full bg-slate-100 rounded-full overflow-hidden">
+        <div id="prog-counter" class="text-base font-semibold text-indigo-700" aria-live="polite">Sin búsqueda en curso</div>
+        <div class="mt-2 h-2.5 w-full bg-slate-100 rounded-full overflow-hidden" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Progreso de búsqueda">
           <div id="prog-bar" class="h-full bg-indigo-600 rounded-full transition-all duration-500" style="width:0%"></div>
         </div>
-        <div id="prog-last" class="text-xs text-slate-500 mt-1"></div>
-        <div id="prog-list" class="mt-4 space-y-1.5 max-h-72 overflow-auto text-sm"></div>
+        <div id="prog-last" class="text-xs text-slate-500 mt-1" aria-live="polite"></div>
+        <div id="prog-list" class="mt-4 space-y-1.5 max-h-72 overflow-auto text-sm" role="list" aria-label="Estado de tiendas"></div>
       </div>
     </div>
   </div>
 
   <!-- Modal detalle -->
-  <div id="detail-modal" class="hidden fixed inset-0 bg-black/50 z-50 p-4 overflow-auto" onclick="if(event.target===this) closeDetail()">
+  <div id="detail-modal" class="hidden fixed inset-0 bg-black/50 z-50 p-4 overflow-auto" onclick="if(event.target===this) closeDetail()" role="dialog" aria-modal="true" aria-labelledby="detail-modal-title">
     <div class="max-w-4xl mx-auto bg-white rounded-2xl shadow-xl my-8">
       <div class="flex justify-between items-center p-4 border-b">
-        <h3 class="font-bold text-lg">Ficha técnica</h3>
-        <button onclick="closeDetail()" class="text-slate-500 hover:text-slate-800 text-2xl leading-none">&times;</button>
+        <h3 id="detail-modal-title" class="font-bold text-lg">Ficha técnica</h3>
+        <button onclick="closeDetail()" class="text-slate-500 hover:text-slate-800 text-2xl leading-none" aria-label="Cerrar ficha técnica">&times;</button>
       </div>
-      <div id="detail-content" class="p-4">Cargando...</div>
+      <div id="detail-content" class="p-4" aria-live="polite">Cargando...</div>
     </div>
   </div>
 
@@ -591,9 +598,17 @@ function pintarProgresoModal(p) {
       const icono = d.estado === 'ok' ? '✅' : (d.estado === 'pendiente' ? '⏳' : '⚠️');
       const info = d.estado === 'ok' ? `${d.n || 0} resultado(s)`
         : (d.estado === 'pendiente' ? 'Buscando...' : (d.msg || 'Sin resultados'));
-      return `<div class="flex items-start gap-2 px-2 py-1 rounded-lg bg-slate-50">
-        <span>${icono}</span><span class="font-medium shrink-0">${d.tienda}</span>
-        <span class="text-slate-500 text-xs truncate">${info}</span></div>`;
+      // Colorear filas según estado: verde (ok), ámbar (pendiente), rojo (error/timeout)
+      const bg = d.estado === 'ok' ? 'bg-green-50 border-green-100 text-green-800' :
+                 d.estado === 'pendiente' ? 'bg-amber-50 border-amber-100 text-amber-800' :
+                 'bg-red-50 border-red-100 text-red-800';
+      const iconColor = d.estado === 'ok' ? 'text-green-600' :
+                        d.estado === 'pendiente' ? 'text-amber-600' :
+                        'text-red-600';
+      return `<div class="flex items-start gap-2 px-2 py-1.5 rounded-lg border ${bg}" role="status" aria-live="polite">
+        <span class="${iconColor}">${icono}</span>
+        <span class="font-medium shrink-0">${d.tienda}</span>
+        <span class="text-sm truncate">${info}</span></div>`;
     }).join('');
   }
 }
