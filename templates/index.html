@@ -655,12 +655,14 @@ function volverABusqueda() {
   const sidebar = document.getElementById('sidebar');
   const panel = document.getElementById('results-panel');
   const toolbar = document.getElementById('results-toolbar');
+  const results = document.getElementById('results');
   if (sidebar) sidebar.classList.remove('hidden');
   if (panel) {
     panel.classList.remove('lg:col-span-12', 'xl:col-span-12');
     panel.classList.add('lg:col-span-8', 'xl:col-span-9');
   }
   if (toolbar) toolbar.classList.add('hidden');
+  if (results) results.innerHTML = '';
   window.scrollTo({top: 0, behavior: 'smooth'});
   setTimeout(() => {
     const inp = document.querySelector('#search-form [name=q]');
