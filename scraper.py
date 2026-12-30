@@ -4108,7 +4108,8 @@ def _precio_magiacadabra(texto):
 def _buscar_en_sitio_magiacadabra(query):
     """Busca en magiacadabra.com (Shopify)."""
     query_encoded = urllib.parse.quote(query)
-    url = f"https://magiacadabra.com/search?q={query_encoded}&type=product"
+    # currency=EUR evita que Shopify geolocalice a USD (p. ej. desde Render/EEUU).
+    url = f"https://magiacadabra.com/search?q={query_encoded}&type=product&currency=EUR"
     headers = {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
         'Accept-Language': 'es-ES,es;q=0.9,en;q=0.8',
@@ -5477,7 +5478,11 @@ def _obtener_detalles_producto_uncached(url):
             html = _tm_fetch_html(_url_segura(url))
             soup = BeautifulSoup(html, 'html.parser')
         else:
-            req = urllib.request.Request(_url_segura(url), headers=headers)
+            fetch_url = _url_segura(url)
+            if 'magiacadabra.com' in url:
+                sep = '&' if '?' in fetch_url else '?'
+                fetch_url = fetch_url + sep + 'currency=EUR'
+            req = urllib.request.Request(fetch_url, headers=headers)
             with urllib.request.urlopen(req, timeout=10) as response:
                 html = response.read()
             soup = BeautifulSoup(html, 'html.parser')
