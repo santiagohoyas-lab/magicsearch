@@ -53,8 +53,26 @@ app.add_middleware(
     allow_methods=['GET', 'POST', 'OPTIONS'],
     allow_headers=['*'],
 )
+# Version para cache-busting de estáticos (incrementar en cada deploy forzado)
+APP_VERSION = "20261230.1"
+
 app.mount('/static', StaticFiles(directory=os.path.join(BASE_DIR, 'static')), name='static')
 templates = Jinja2Templates(directory=os.path.join(BASE_DIR, 'templates'))
+
+# Inyectar versión en todos los templates
+templates.env.globals['APP_VERSION'] = APP_VERSION
+
+
+def add_no_cache_headers(response):
+    """Añadir headers anti-cache a respuestas HTML."""
+    if response.headers.get('content-type', '').startswith('text/html'):
+        response.headers['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0'
+        response.headers['Pragma'] = 'no-cache'
+        response.headers['Expires'] = '0'
+    return response
+
+
+app.middleware('http')(add_no_cache_headers)
 
 # cache de búsqueda en memoria + disco
 _cache = {}
