@@ -10,7 +10,7 @@ from scraper import _normalizar
 GBP_A_EUR_DEFECTO = 1.15
 GBP_AUTO_TTL = 6 * 60 * 60
 TIPOS_PRODUCTO = ["Todos", "Libro", "Vídeo/DVD", "Descarga digital", "Accesorio/Truco"]
-ORDENES = ["Nombre (A-Z)", "Precio (menor a mayor)", "Precio (mayor a menor)", "Tienda"]
+ORDENES = ["Precio (menor a mayor)", "Precio (mayor a menor)", "Nombre (A-Z)", "Tienda"]
 VISTAS = ["Agrupada por producto"]
 
 # cache simple en memoria para tipo de cambio

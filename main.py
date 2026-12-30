@@ -9,6 +9,7 @@ from typing import List, Optional
 
 from fastapi import FastAPI, Form, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -45,6 +46,7 @@ PAIS_BANDERA = {'España': 'https://flagcdn.com/w40/es.png', 'Inglaterra': 'http
 TIENDA_PAIS = {t: p for p, ts in PAISES_TIENDAS.items() for t in ts}
 
 app = FastAPI(title='MagicSearch')
+app.add_middleware(GZipMiddleware, minimum_size=1000)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=['*'],
@@ -340,6 +342,50 @@ async def progreso():
 @app.get('/health')
 async def health():
     return {'ok': True, 'version': 'v4'}
+
+
+@app.get('/sugerencias')
+async def sugerencias(q: str = '', limit: int = 10):
+    """Autocompletado: devuelve prefijos de títulos del catálogo Magilandia + términos comunes."""
+    if not q or len(q.strip()) < 2:
+        return []
+    q = q.strip().lower()
+    # Cargar catálogo Magilandia (en memoria)
+    cat = scraper._cargar_catalogo_magilandia() or []
+    sugerencias_set = set()
+    for p in cat:
+        nombre = (p.get('nombre') or '').strip()
+        if not nombre:
+            continue
+        nombre_lower = nombre.lower()
+        if nombre_lower.startswith(q):
+            sugerencias_set.add(nombre)
+        # También buscar palabras dentro del nombre que empiecen por q
+        for palabra in nombre_lower.split():
+            if palabra.startswith(q) and len(palabra) >= 3:
+                sugerencias_set.add(palabra.capitalize())
+    # Añadir sinónimos comunes si coinciden
+    sinonimos = {
+        'deck': 'Baraja', 'baraja': 'Baraja',
+        'coin': 'Moneda', 'moneda': 'Moneda',
+        'gimmick': 'Gimmick', 'truco': 'Truco',
+        'invisible': 'Invisible Deck',
+        'svengali': 'Svengali', 'stripper': 'Stripper',
+        'cambio': 'Cambio de color', 'color': 'Cambio de color',
+        'forzaje': 'Forzaje', 'fuerza': 'Fuerza',
+        'prediccion': 'Predicción', 'predicción': 'Predicción',
+        'mentalismo': 'Mentalismo', 'cartas': 'Cartas',
+        'pañuelo': 'Pañuelo', 'paños': 'Pañuelo de seda',
+        'cuerda': 'Cuerda', 'anillo': 'Anillo',
+        'libro': 'Libro de magia', 'dvd': 'DVD magia',
+        'descarga': 'Descarga digital', 'video': 'Vídeo magia',
+    }
+    for k, v in sinonimos.items():
+        if k.startswith(q):
+            sugerencias_set.add(v)
+    # Ordenar y limitar
+    out = sorted(sugerencias_set, key=lambda x: (not x.lower().startswith(q), x.lower()))[:limit]
+    return out
 
 
 def _filtrar_y_preparar(productos, prefs, gbp_rate):
