@@ -2,8 +2,11 @@ name: Keepalive Render
 
 on:
   schedule:
-    # Cada 10 minutos para reducir el arranque en frío de Render (free tier).
-    - cron: '*/10 * * * *'
+    # Cada 15 min de 09:00 a 11:45 hora España peninsular (CET, UTC+1) = 08:00-10:45 UTC.
+    # Nota: en horario de verano (CEST, UTC+2) se ejecutará una hora más tarde (10:00-12:45).
+    - cron: '*/15 8-10 * * *'
+    # 12:00 hora España peninsular (CET, UTC+1).
+    - cron: '0 11 * * *'
   workflow_dispatch:
 
 jobs:
