@@ -1,0 +1,16 @@
+name: Keepalive Render
+
+on:
+  schedule:
+    # Cada 10 minutos para reducir el arranque en frío de Render (free tier).
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Ping health
+        run: |
+          curl -fsS -m 20 https://magicsearch-oryw.onrender.com/health || true
