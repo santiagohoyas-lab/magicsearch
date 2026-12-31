@@ -174,11 +174,6 @@
             </div>
           </div>
 
-          <div class="grid grid-cols-2 gap-3">
-            <label class="flex items-center gap-2 text-sm col-span-2"><input type="checkbox" name="solo_stock" value="1" class="rounded" {% if prefs.filtro_solo_stock %}checked{% endif %}> Solo en stock</label>
-            <label class="flex items-center gap-2 text-sm col-span-2"><input type="checkbox" name="ocultar_sin_precio" value="1" class="rounded" {% if prefs.ocultar_sin_precio %}checked{% endif %}> Ocultar sin precio (Consultar)</label>
-          </div>
-
           <div id="tipo-block" class="expert-only hidden">
             <label class="block text-sm font-semibold text-slate-700 mb-1" for="select-tipo">Tipo de producto</label>
             <select name="tipo" id="select-tipo" class="w-full rounded-xl border-slate-300 border px-3 py-2">
@@ -422,8 +417,6 @@ function msGuardarPrefs() {
     if (!f) return;
     const modo = f.querySelector('[name=modo_ui]:checked');
     const prefs = {
-      solo_stock: !!f.querySelector('[name=solo_stock]')?.checked,
-      ocultar_sin_precio: !!f.querySelector('[name=ocultar_sin_precio]')?.checked,
       orden: f.querySelector('[name=orden]')?.value || '{{ ordenes[0] }}',
       max_por_tienda: f.querySelector('[name=max_por_tienda]')?.value || '0',
       precio_min: f.querySelector('[name=precio_min]')?.value || '0',
@@ -450,8 +443,6 @@ function msCargarPrefs() {
     const setCheck = (name, val) => { const el = f.querySelector('[name=' + name + ']'); if (el) el.checked = !!val; };
     const setVal = (name, val) => { const el = f.querySelector('[name=' + name + ']'); if (el && val !== undefined && val !== null) el.value = val; };
     const setRadio = (name, val) => { f.querySelectorAll('[name=' + name + ']').forEach(r => { r.checked = (r.value === val); }); };
-    setCheck('solo_stock', p.solo_stock);
-    setCheck('ocultar_sin_precio', p.ocultar_sin_precio);
     setVal('orden', p.orden);
     setVal('max_por_tienda', p.max_por_tienda);
     setVal('precio_min', p.precio_min);
@@ -495,8 +486,6 @@ function resetFilters() {
   const detalle = document.getElementById('tiendas-detalle');
   if (detalle) detalle.classList.add('hidden');
   const f = document.getElementById('search-form');
-  f.querySelector('[name=solo_stock]').checked = false;
-  f.querySelector('[name=ocultar_sin_precio]').checked = false;
   f.querySelector('[name=tipo]').value = 'Todos';
   f.querySelector('[name=precio_min]').value = 0;
   f.querySelector('[name=precio_max]').value = 0;
