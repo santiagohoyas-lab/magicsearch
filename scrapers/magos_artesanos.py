@@ -145,16 +145,34 @@ def _buscar_en_sitio_magos_artesanos(query: str) -> Any:
             if not nombre or not url_rel:
                 continue
             
-            # Filtrar por término de búsqueda (en nombre, descripción, keywords)
-            texto_busqueda = f"{nombre} {descripcion} {keywords}".lower()
+            # Filtrar por término de búsqueda (prioridad: nombre; fallback: texto completo)
             if termino:
-                texto_norm = _normalizar(texto_busqueda)
-                # Para términos cortos (<=3) exigir límite de palabra (evita "gea" en "geante")
-                if len(termino) <= 3:
-                    if not re.search(r'(?<![a-z0-9])' + re.escape(termino) + r'(?![a-z0-9])', texto_norm):
+                nombre_norm = _normalizar(nombre)
+                texto_norm = _normalizar(f"{nombre} {descripcion} {keywords}".lower())
+                palabras_q = [p for p in termino.split() if p]
+                def _token_en_texto(tok, txt):
+                    if len(tok) <= 3:
+                        return re.search(r'(?<![a-z0-9])' + re.escape(tok) + r'(?![a-z0-9])', txt) is not None
+                    return tok in txt
+                if not palabras_q:
+                    pass
+                elif len(palabras_q) == 1 and len(palabras_q[0]) <= 3:
+                    # Para términos cortos (<=3) exigir límite de palabra (evita "gea" en "geante")
+                    if not _token_en_texto(palabras_q[0], nombre_norm) and not _token_en_texto(palabras_q[0], texto_norm):
                         continue
-                elif termino not in texto_norm:
-                    continue
+                else:
+                    # Todas las palabras deben aparecer en el nombre; si no, en el texto completo
+                    match_nombre = all(_token_en_texto(p, nombre_norm) for p in palabras_q)
+                    match_texto = all(_token_en_texto(p, texto_norm) for p in palabras_q)
+                    if not match_nombre and not match_texto:
+                        continue
+                    # Si solo coincide en descripción/keywords (no en nombre), descartar resultados ruidosos:
+                    # exigir que al menos 2 palabras o una palabra "distintiva" (>4 chars) aparezcan en nombre.
+                    if not match_nombre:
+                        en_nombre = sum(1 for p in palabras_q if _token_en_texto(p, nombre_norm))
+                        distintivas_en_nombre = sum(1 for p in palabras_q if len(p) > 4 and _token_en_texto(p, nombre_norm))
+                        if en_nombre < 1 or distintivas_en_nombre < 1:
+                            continue
             
             # Convert to absolute URLs
             href = f"https://www.magosartesanos.com/contents/es/{url_rel}" if not url_rel.startswith('http') else url_rel
