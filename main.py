@@ -102,10 +102,17 @@ def _progreso_iniciar(total, query, detalle):
     global _progreso
     with _progreso_lock:
         rid = next(_progreso_id)
+        detalle = [dict(d) for d in detalle]
+        completadas = sum(1 for d in detalle if d.get('estado') != 'pendiente')
         _progreso = {
-            'total': total, 'completadas': 0, 'quedan': total,
-            'ultima': '', 'activo': bool(total), 'query': query,
-            'detalle': [dict(d) for d in detalle], 'id': rid,
+            'total': total,
+            'completadas': completadas,
+            'quedan': max(0, total - completadas),
+            'ultima': '',
+            'activo': bool(total) and completadas < total,
+            'query': query,
+            'detalle': detalle,
+            'id': rid,
         }
     return rid
 
