@@ -17,14 +17,10 @@ from fastapi.templating import Jinja2Templates
 from scrapers import (BUSCADORES_TIENDAS, buscar_en_tienda, config_tienda,
                       estado_ultima_busqueda, obtener_detalles_producto,
                       reiniciar_estado_busqueda, _lanzar_sync_catalogo_magilandia,
-                      _lanzar_sync_catalogo_closeupmagicshop,
-                      _lanzar_sync_catalogo_magia_estudio,
                       info_catalogo_magilandia, _cargar_catalogo_magilandia,
                       CONFIG_POR_DEFECTO, CONFIG_TIENDAS)
 
 _lanzar_sync_catalogo_magilandia()
-_lanzar_sync_catalogo_closeupmagicshop()
-_lanzar_sync_catalogo_magia_estudio()
 from core import (TIPOS_PRODUCTO, ORDENES, VISTAS, GBP_A_EUR_DEFECTO,
                   agrupar_productos, deduplicar_ofertas, es_en_stock,
                   filtrar_productos, formatear_precio_display, gbp_a_eur, ordenar_productos, precio_eur_aprox,

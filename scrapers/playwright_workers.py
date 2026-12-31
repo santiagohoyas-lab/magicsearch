@@ -111,6 +111,43 @@ class _TMPlaywrightWorker:
             except Exception:
                 pass
 
+    def _fetch_one_wait_selector(self, p, url, wait_ms, timeout, selector, selector_timeout=15000):
+        """Fetch and wait for a specific selector to appear."""
+        self._ensure_browser(p)
+        page = self._context.new_page()
+        try:
+            page.goto(url, wait_until='networkidle', timeout=timeout)
+            # Wait for the selector to appear
+            try:
+                page.wait_for_selector(selector, timeout=selector_timeout)
+            except Exception:
+                pass  # Selector didn't appear, continue anyway
+            if wait_ms:
+                page.wait_for_timeout(wait_ms)
+            # Try scrolling to trigger lazy loading
+            try:
+                page.evaluate('window.scrollTo(0, document.body.scrollHeight)')
+                page.wait_for_timeout(2000)
+            except Exception:
+                pass
+            if self.stealth:
+                for _ in range(6):
+                    try:
+                        titulo = page.title()
+                    except Exception:
+                        break
+                    low_t = titulo.lower()
+                    if not any(s in low_t for s in ('just a moment', 'un momento',
+                                                    'something went wrong', 'algo sali')):
+                        break
+                    page.wait_for_timeout(1000)
+            return page.content()
+        finally:
+            try:
+                page.close()
+            except Exception:
+                pass
+
     def _loop(self):
         from playwright.sync_api import sync_playwright
         try:
@@ -121,17 +158,32 @@ class _TMPlaywrightWorker:
                     job = self._jobs.get()
                     if job is None:
                         break
-                    _, url, wait_ms, timeout, fut = job
-                    if fut.cancelled():
-                        continue
-                    try:
-                        fut.set_result(self._fetch_one(p, url, wait_ms, timeout))
-                    except Exception:
+                    if len(job) == 5:
+                        # Old format: (self, url, wait_ms, timeout, fut)
+                        _, url, wait_ms, timeout, fut = job
+                        if fut.cancelled():
+                            continue
                         try:
-                            self._close_browser()
                             fut.set_result(self._fetch_one(p, url, wait_ms, timeout))
-                        except Exception as e2:
-                            fut.set_exception(e2)
+                        except Exception:
+                            try:
+                                self._close_browser()
+                                fut.set_result(self._fetch_one(p, url, wait_ms, timeout))
+                            except Exception as e2:
+                                fut.set_exception(e2)
+                    else:
+                        # New format: (self, url, wait_ms, timeout, fut, selector, selector_timeout)
+                        _, url, wait_ms, timeout, fut, selector, selector_timeout = job
+                        if fut.cancelled():
+                            continue
+                        try:
+                            fut.set_result(self._fetch_one_wait_selector(p, url, wait_ms, timeout, selector, selector_timeout))
+                        except Exception:
+                            try:
+                                self._close_browser()
+                                fut.set_result(self._fetch_one_wait_selector(p, url, wait_ms, timeout, selector, selector_timeout))
+                            except Exception as e2:
+                                fut.set_exception(e2)
         except Exception as e:
             self._init_error = e
             self._retired = True
@@ -149,6 +201,11 @@ class _TMPlaywrightWorker:
     def fetch(self, url, wait_ms, timeout):
         fut = concurrent.futures.Future()
         self._jobs.put((self, url, wait_ms, timeout, fut))
+        return fut.result(timeout=timeout / 1000 + 30)
+
+    def fetch_wait_selector(self, url, wait_ms, timeout, selector, selector_timeout=15000):
+        fut = concurrent.futures.Future()
+        self._jobs.put((self, url, wait_ms, timeout, fut, selector, selector_timeout))
         return fut.result(timeout=timeout / 1000 + 30)
 
     def retire(self):
@@ -254,6 +311,24 @@ def _vi_pw_fetch_html(url: str, wait_ms: int = 2500, timeout: Optional[int] = No
     worker = _vi_get_pw_worker()
     try:
         return worker.fetch(url, wait_ms, timeout)
+    except Exception:
+        with _VI_PW_LOCK:
+            global _VI_PW_WORKER
+            if _VI_PW_WORKER is worker:
+                worker.retire()
+                _VI_PW_WORKER = None
+        raise
+
+
+def _vi_pw_fetch_html_wait_products(url: str, wait_ms: int = 2500, timeout: Optional[int] = None) -> str:
+    """Obtiene HTML de Vanishing Inc. esperando a que aparezcan los productos."""
+    if timeout is None:
+        timeout = int(timeout_tienda('Vanishing Inc.') * 1000)
+    worker = _vi_get_pw_worker()
+    try:
+        # Wait for product grid to appear - Vanishing Inc. uses grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4
+        # with direct <a> children having class 'group block'
+        return worker.fetch_wait_selector(url, wait_ms, timeout, 'div.grid.grid-cols-1.sm\\:grid-cols-2.md\\:grid-cols-3.lg\\:grid-cols-4.gap-4 > a.group, div.grid[class*="grid-cols-1"][class*="grid-cols-2"][class*="grid-cols-3"][class*="grid-cols-4"][class*="gap-4"] > a.group', selector_timeout=30000)
     except Exception:
         with _VI_PW_LOCK:
             global _VI_PW_WORKER

@@ -21,55 +21,83 @@ from .base import (
     _precio_alakazam,
 )
 
-from .playwright_workers import _vi_pw_fetch_html
+from .playwright_workers import _vi_pw_fetch_html_wait_products
 
 
 # ─── Búsqueda en sitio web ────────────────────────────────────────────────────
 
 def _buscar_en_sitio_vanishing_inc(query: str) -> Any:
-    """Busca en Vanishing Inc. usando su buscador Shopify."""
+    """Busca en Vanishing Inc. usando Playwright (Cloudflare/JS-rendered)."""
     query_encoded = urllib.parse.quote(query)
     url = f"https://www.vanishingincmagic.co.uk/search?q={query_encoded}"
 
-    headers = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'}
-    req = urllib.request.Request(url, headers=headers)
-
     try:
-        with urllib.request.urlopen(req, timeout=timeout_tienda('Vanishing Inc.')) as resp:
-            html = resp.read().decode('utf-8')
-        soup = BeautifulSoup(html, 'html.parser')
-        productos = soup.select('.product-card, .grid-view-item, .product-item')
-        resultados = []
-
-        for item in productos:
-            a = item.select_one('a[href*="/products/"]')
-            if not a:
-                continue
-            nombre = a.get_text(strip=True)
-            href = a.get('href', '')
-            if not nombre or not href:
-                continue
-            if not href.startswith('http'):
-                href = 'https://www.vanishingincmagic.co.uk' + href
-
-            img = item.select_one('img')
-            imagen = img.get('src') or img.get('data-src') or '' if img else ''
-            if imagen.startswith('//'):
-                imagen = 'https:' + imagen
-
-            price = item.select_one('.price-item--regular, .price')
-            precio = price.get_text(strip=True) if price else 'Consultar'
-            if precio != 'Consultar':
-                precio = _precio_alakazam(precio)
-
-            resultados.append({
-                'nombre': nombre, 'precio': precio, 'url': href,
-                'imagen': imagen, 'stock': 'Consultar', 'en_stock': True,
-                'tienda': 'Vanishing Inc.'
-            })
-        return resultados
+        html = _vi_pw_fetch_html_wait_products(url, wait_ms=5000)
     except Exception as e:
-        return f"Error Vanishing Inc.: {e}"
+        return f"Error Vanishing Inc. Playwright: {e}"
+
+    soup = BeautifulSoup(html, 'html.parser')
+    # Vanishing Inc. search results: products are <a> links scattered in the page
+    # with hrefs like /category/product-name/ and class "group block"
+    # (not in a specific grid container)
+    resultados = []
+    seen_urls = set()
+    
+    # Find all <a> links that look like product pages
+    all_links = soup.select('a[href]')
+    for a in all_links:
+        a_cls = ' '.join(a.get('class', []))
+        # Only process links with "group" class (not "group/item" which is for categories)
+        if 'group' not in a_cls or 'group/item' in a_cls:
+            continue
+        
+        href = a.get('href', '')
+        if not href or href in seen_urls:
+            continue
+        
+        # Verify it's a product URL: /category/product-name/
+        if href.startswith('/') and href.count('/') >= 2:
+            parts = href.strip('/').split('/')
+            if len(parts) >= 2:
+                first_part = parts[0]
+                last_part = parts[-1]
+                # Skip system pages
+                if first_part in ('search', 'cart', 'account', 'currency', 'faqs', 'collections', 'blogs', 'pages', 'policies', 'apps', 'cdn-cgi'):
+                    continue
+                # Products have dashes in the last segment
+                if '-' not in last_part:
+                    continue
+                
+                nombre = a.get_text(strip=True)
+                if not nombre:
+                    continue
+                if not href.startswith('http'):
+                    href = 'https://www.vanishingincmagic.co.uk' + href
+                
+                seen_urls.add(href)
+                
+                # Extract image and price from the product link container
+                imagen = ''
+                precio = 'Consultar'
+                
+                img = a.select_one('img')
+                if img:
+                    imagen = img.get('src') or img.get('data-src') or ''
+                    if imagen.startswith('//'):
+                        imagen = 'https:' + imagen
+                
+                price = a.select_one('.price, [class*="price"], [data-price]')
+                if price:
+                    precio = price.get_text(strip=True)
+                    if precio != 'Consultar':
+                        precio = _precio_alakazam(precio)
+                
+                resultados.append({
+                    'nombre': nombre, 'precio': precio, 'url': href,
+                    'imagen': imagen, 'stock': 'Consultar', 'en_stock': True,
+                    'tienda': 'Vanishing Inc.'
+                })
+    return resultados
 
 
 # ─── API pública ──────────────────────────────────────────────────────────────
@@ -96,7 +124,7 @@ def obtener_detalles(url: str, detalles: Dict) -> Dict:
     """Extrae detalles de ficha de Vanishing Inc. usando Playwright."""
     # Vanishing Inc. usa Cloudflare, necesitamos Playwright
     try:
-        html = _vi_pw_fetch_html(url, wait_ms=3000)
+        html = _vi_pw_fetch_html_wait_products(url, wait_ms=3000)
     except Exception as e:
         return {'error': f'No se pudo obtener HTML con Playwright: {e}'}
 

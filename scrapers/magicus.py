@@ -24,9 +24,9 @@ from .base import (
 # ─── Búsqueda en sitio web ────────────────────────────────────────────────────
 
 def _buscar_en_sitio_magicus(query: str) -> Any:
-    """Busca en Magicus usando su buscador."""
+    """Busca en Magicus (WooCommerce)."""
     query_encoded = urllib.parse.quote(query)
-    url = f"https://magic.magicus.es/busqueda?controller=search&s={query_encoded}"
+    url = f"https://magic.magicus.es/?s={query_encoded}&post_type=product"
 
     headers = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'}
     req = urllib.request.Request(url, headers=headers)
@@ -35,11 +35,12 @@ def _buscar_en_sitio_magicus(query: str) -> Any:
         with urllib.request.urlopen(req, timeout=timeout_tienda('Magicus')) as resp:
             html = resp.read().decode('utf-8')
         soup = BeautifulSoup(html, 'html.parser')
-        productos = soup.select('article.product-miniature, .js-product-miniature')
+        # WooCommerce product selectors
+        productos = soup.select('li.product, .product-item, article.product, .wc-block-grid__product')
         resultados = []
 
         for item in productos:
-            a = item.select_one('.product-title a, h2 a, h3 a')
+            a = item.select_one('a.woocommerce-LoopProduct__link, a.woocommerce-loop-product__link, .product-title a, h2 a, h3 a')
             if not a:
                 continue
             nombre = a.get_text(strip=True)
@@ -50,18 +51,19 @@ def _buscar_en_sitio_magicus(query: str) -> Any:
             img = item.select_one('img')
             imagen = img.get('data-src') or img.get('src') or '' if img else ''
 
-            price = item.select_one('.product-price-and-shipping .price, .price')
+            price = item.select_one('.price .woocommerce-Price-amount, .price, .product-price')
             precio = price.get_text(strip=True) if price else 'Consultar'
 
             stock = 'Consultar'
             en_stock = False
-            avail = item.select_one('.product-availability, .availability')
+            avail = item.select_one('.stock, .product-availability, .availability')
             if avail:
                 txt = avail.get_text(strip=True).lower()
-                if any(x in txt for x in ['disponible', 'en stock', 'inmediata']):
+                classes = avail.get('class', [])
+                if 'in-stock' in classes or 'in_stock' in txt or 'hay existencias' in txt or 'disponible' in txt:
                     en_stock = True
                     stock = 'En stock'
-                elif any(x in txt for x in ['agotado', 'sin stock', 'no disponible']):
+                elif 'outofstock' in classes or 'out-of-stock' in classes or 'agotado' in txt or 'sin stock' in txt:
                     en_stock = False
                     stock = 'Agotado'
 
