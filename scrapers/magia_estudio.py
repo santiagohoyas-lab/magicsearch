@@ -17,6 +17,7 @@ from .base import (
     _normalizar,
     _coincide_producto,
     _extraer_autor_libro,
+    _curl_cffi_get,
 )
 
 
@@ -31,9 +32,15 @@ def _buscar_en_sitio_magia_estudio(query: str) -> Any:
     req = urllib.request.Request(url, headers=headers)
     
     try:
-        with urllib.request.urlopen(req, timeout=timeout_tienda('Magia Estudio')) as resp:
-            html = resp.read().decode('utf-8')
-        soup = BeautifulSoup(html, 'html.parser')
+        html_text = None
+        try:
+            with urllib.request.urlopen(req, timeout=timeout_tienda('Magia Estudio')) as resp:
+                html_text = resp.read().decode('utf-8')
+        except Exception:
+            html_text = _curl_cffi_get(url, timeout=timeout_tienda('Magia Estudio'))
+        if not html_text:
+            return "Error Magia Estudio: no se pudo obtener resultados"
+        soup = BeautifulSoup(html_text, 'html.parser')
         # WooCommerce product selectors
         # WooCommerce product selectors - Magia Estudio uses product-col wrappers
         productos = soup.select('li.product, .product-col.product, .product-type-simple, .product-type-variable, article.product')
