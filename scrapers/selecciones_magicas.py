@@ -18,6 +18,7 @@ from .base import (
     _coincide_producto,
     _extraer_autor_libro,
     _es_libro_selecciones_magicas,
+    _curl_cffi_get,
 )
 
 
@@ -26,42 +27,61 @@ from .base import (
 def _buscar_en_sitio_selecciones_magicas(query: str) -> Any:
     """Busca en Selecciones Mágicas usando su buscador."""
     query_encoded = urllib.parse.quote(query)
-    url = f"https://seleccionesmagicas.com/busqueda?controller=search&s={query_encoded}"
+    url = f"https://seleccionesmagicas.com/es/buscar?controller=search&orderby=position&orderway=desc&search_query={query_encoded}"
 
     headers = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'}
     req = urllib.request.Request(url, headers=headers)
 
     try:
-        with urllib.request.urlopen(req, timeout=timeout_tienda('Selecciones Mágicas')) as resp:
-            html = resp.read().decode('utf-8')
-        soup = BeautifulSoup(html, 'html.parser')
-        productos = soup.select('article.product-miniature, .js-product-miniature')
+        html_text = None
+        try:
+            with urllib.request.urlopen(req, timeout=timeout_tienda('Selecciones Mágicas')) as resp:
+                html_text = resp.read().decode('utf-8', errors='ignore')
+        except Exception:
+            html_text = _curl_cffi_get(url, timeout=timeout_tienda('Selecciones Mágicas'))
+        if not html_text:
+            return "Error Selecciones Mágicas: no se pudo obtener resultados"
+
+        soup = BeautifulSoup(html_text, 'html.parser')
+        # PrestaShop 1.6 (.ajax_block_product) y 1.7 (.product-miniature)
+        productos = soup.select('li.ajax_block_product, article.product-miniature, .js-product-miniature')
         resultados = []
 
         for item in productos:
-            a = item.select_one('.product-title a, h2 a, h3 a')
+            a = item.select_one('a.product-name, .product-title a, h5 a, h3 a, h2 a')
             if not a:
                 continue
             nombre = a.get_text(strip=True)
             href = a.get('href', '')
             if not nombre or not href:
                 continue
+            if href.startswith('/'):
+                href = 'https://seleccionesmagicas.com' + href
 
             img = item.select_one('img')
-            imagen = img.get('data-src') or img.get('src') or '' if img else ''
+            imagen = ''
+            if img:
+                imagen = img.get('data-src') or img.get('src') or ''
+            if imagen.startswith('/'):
+                imagen = 'https://seleccionesmagicas.com' + imagen
 
-            price = item.select_one('.product-price-and-shipping .price, .price')
+            price = item.select_one('.right-block .price, .content_price .price, .product-price-and-shipping .price, .price')
             precio = price.get_text(strip=True) if price else 'Consultar'
+            if precio and precio != 'Consultar':
+                m = re.search(r'(\d+[.,]\d{2})\s*€', precio)
+                if m:
+                    precio = f"{m.group(1)} €"
 
             stock = 'Consultar'
             en_stock = False
-            avail = item.select_one('.product-availability, .availability')
+            avail = item.select_one('.available-now, .unavailable, .product-availability, .availability')
             if avail:
                 txt = avail.get_text(strip=True).lower()
-                if any(x in txt for x in ['disponible', 'en stock', 'inmediata']):
+                classes = ' '.join(avail.get('class', []))
+                if 'available-now' in classes or 'disponible' in txt or 'en stock' in txt:
                     en_stock = True
                     stock = 'En stock'
-                elif any(x in txt for x in ['agotado', 'sin stock', 'no disponible']):
+                elif 'unavailable' in classes or 'agotado' in txt or 'sin stock' in txt:
                     en_stock = False
                     stock = 'Agotado'
 
@@ -92,7 +112,9 @@ def buscar_productos(query: str) -> List[Dict[str, Any]]:
         titulo = item.get('nombre', '')
         return _coincide_producto(termino, titulo, '', _es_libro_selecciones_magicas(item.get('url', ''), titulo))
 
-    return [p for p in resultados if coincide(p)] if termino else list(resultados)
+    filtrados = [p for p in resultados if coincide(p)] if termino else list(resultados)
+    # Confiar en el buscador del sitio si el filtro local no reconoce autor en el título
+    return filtrados if filtrados else list(resultados)
 
 
 def obtener_detalles(soup: BeautifulSoup, detalles: Dict) -> Dict:
