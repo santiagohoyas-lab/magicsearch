@@ -18,7 +18,7 @@ _MAGILANDIA_CATALOGO: Optional[List[Dict]] = None
 _MAGILANDIA_MTIME = 0
 _MAGILANDIA_SYNC_TS = 0
 _MAGILANDIA_UPDATED_AT = ''
-_MAGILANDIA_RAW_URL = ('https://raw.githubusercontent.com/santiagohoyas-lab/magicsearch/'
+_MAGILANDIA_RAW_URL = ('https://raw.githubusercontent.com/santiagohoyas-lab/santitiendas/'
                        'catalogo/magilandia_products_cache.json')
 
 
