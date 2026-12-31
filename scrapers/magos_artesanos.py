@@ -87,49 +87,88 @@ def _construir_cache_magos_artesanos(cache_file: str = CACHE_FILE) -> List[Dict]
 # ─── Búsqueda en sitio web ────────────────────────────────────────────────────
 
 def _buscar_en_sitio_magos_artesanos(query: str) -> Any:
-    """Busca en Magos Artesanos usando su buscador."""
+    """Busca en Magos Artesanos usando su endpoint CSV (evita JS)."""
     query_encoded = urllib.parse.quote(query)
-    url = f"https://www.magosartesanos.com/busqueda?controller=search&s={query_encoded}"
+    # El endpoint CSV devuelve todo el catálogo; filtramos localmente
+    url = f"https://www.magosartesanos.com/contents/es/search.csv?searchphrase={query_encoded}"
     
     headers = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'}
     req = urllib.request.Request(url, headers=headers)
     
     try:
         with urllib.request.urlopen(req, timeout=timeout_tienda('Magos Artesanos')) as resp:
-            html = resp.read().decode('utf-8')
-        soup = BeautifulSoup(html, 'html.parser')
-        productos = soup.select('.product-miniature, .product-item, article.product')
-        resultados = []
+            csv_text = resp.read().decode('utf-8')
         
-        for item in productos:
-            a = item.select_one('a.product-title, h3 a, h2 a, .product-name a')
-            if not a:
+        # Parsear CSV simple
+        lines = csv_text.strip().split('\n')
+        if len(lines) < 2:
+            return []
+        
+        # Headers: ID,Type,Title,Intro,Description,Footnote,URL,ImageURL,LongDescription,CatalogNumber,Price,...
+        resultados = []
+        termino = _normalizar(query)
+        for line in lines[1:]:  # Skip header
+            if not line.strip():
                 continue
-            nombre = a.get_text(strip=True)
-            href = a.get('href', '')
-            if not nombre or not href:
+            
+            # Parse CSV line (simple parser for this format)
+            fields = []
+            current = ''
+            in_quotes = False
+            i = 0
+            while i < len(line):
+                char = line[i]
+                if char == '"' and (i == 0 or line[i-1] != '\\'):
+                    in_quotes = not in_quotes
+                elif char == ',' and not in_quotes:
+                    fields.append(current)
+                    current = ''
+                else:
+                    current += char
+                i += 1
+            fields.append(current)
+            
+            # Clean up fields (remove surrounding quotes)
+            fields = [f.strip().strip('"') for f in fields]
+            
+            if len(fields) < 11:
+                continue
+                
+            nombre = fields[2]  # Title
+            url_rel = fields[6]  # URL (relative)
+            precio = fields[10]  # Price
+            imagen_rel = fields[7]  # ImageURL
+            descripcion = fields[4]  # Description
+            keywords = fields[27] if len(fields) > 27 else ''  # Keywords
+            
+            if not nombre or not url_rel:
                 continue
             
-            img = item.select_one('img')
-            imagen = img.get('data-src') or img.get('src') or '' if img else ''
+            # Filtrar por término de búsqueda (en nombre, descripción, keywords)
+            texto_busqueda = f"{nombre} {descripcion} {keywords}".lower()
+            if termino and termino not in _normalizar(texto_busqueda):
+                continue
             
-            price = item.select_one('.price, .product-price')
-            precio = price.get_text(strip=True) if price else 'Consultar'
+            # Convert to absolute URLs
+            href = f"https://www.magosartesanos.com/contents/es/{url_rel}" if not url_rel.startswith('http') else url_rel
+            imagen = f"https://www.magosartesanos.com/contents/{imagen_rel}" if imagen_rel and not imagen_rel.startswith('http') else imagen_rel
             
-            stock = 'Consultar'
-            en_stock = True
-            avail = item.select_one('.availability, .product-availability')
-            if avail:
-                txt = avail.get_text(strip=True).lower()
-                if any(x in txt for x in ['agotado', 'sin stock', 'no disponible']):
-                    en_stock = False
-                    stock = 'Agotado'
-                elif any(x in txt for x in ['disponible', 'en stock']):
-                    stock = 'En stock'
+            # Format price
+            if precio and precio != '0.00':
+                try:
+                    precio_fmt = f"{float(precio):.2f} €"
+                except ValueError:
+                    precio_fmt = 'Consultar'
+            else:
+                precio_fmt = 'Consultar'
             
             resultados.append({
-                'nombre': nombre, 'precio': precio, 'url': href,
-                'imagen': imagen, 'stock': stock, 'en_stock': en_stock,
+                'nombre': nombre,
+                'precio': precio_fmt,
+                'url': href,
+                'imagen': imagen,
+                'stock': 'Consultar',
+                'en_stock': True,
                 'tienda': 'Magos Artesanos'
             })
         return resultados
@@ -140,31 +179,50 @@ def _buscar_en_sitio_magos_artesanos(query: str) -> Any:
 # ─── API pública ──────────────────────────────────────────────────────────────
 
 def buscar_productos(query: str) -> List[Dict[str, Any]]:
-    """Busca en Magos Artesanos (usa caché local + filtrado, sin búsqueda en vivo por JS)."""
-    catalogo = None
-    if (os.path.exists(CACHE_FILE)
-            and time.time() - os.path.getmtime(CACHE_FILE) < 86400):
-        try:
-            with open(CACHE_FILE, 'r', encoding='utf-8') as f:
-                catalogo = json.load(f)
-        except (OSError, json.JSONDecodeError):
-            catalogo = None
-    if catalogo is None:
-        catalogo = _construir_cache_magos_artesanos()
-    catalogo = _enriquecer_autores_catalogo(catalogo, CACHE_FILE)
-    
-    # Usar caché local para todas las búsquedas (el sitio usa JS para resultados)
+    """Busca en Magos Artesanos usando el endpoint CSV (evita JS)."""
     if not query:
-        return catalogo
+        # Sin query: usar caché para listado general
+        catalogo = None
+        if (os.path.exists(CACHE_FILE)
+                and time.time() - os.path.getmtime(CACHE_FILE) < 86400):
+            try:
+                with open(CACHE_FILE, 'r', encoding='utf-8') as f:
+                    catalogo = json.load(f)
+            except (OSError, json.JSONDecodeError):
+                catalogo = None
+        if catalogo is None:
+            catalogo = _construir_cache_magos_artesanos()
+        return _enriquecer_autores_catalogo(catalogo, CACHE_FILE)
     
-    termino = _normalizar(query)
+    # Con query: búsqueda en vivo vía CSV
+    resultados = _buscar_en_sitio_magos_artesanos(query)
+    if isinstance(resultados, str):  # Error
+        # Fallback a caché si falla la búsqueda en vivo
+        catalogo = None
+        if (os.path.exists(CACHE_FILE)
+                and time.time() - os.path.getmtime(CACHE_FILE) < 86400):
+            try:
+                with open(CACHE_FILE, 'r', encoding='utf-8') as f:
+                    catalogo = json.load(f)
+            except (OSError, json.JSONDecodeError):
+                catalogo = None
+        if catalogo is None:
+            catalogo = _construir_cache_magos_artesanos()
+        catalogo = _enriquecer_autores_catalogo(catalogo, CACHE_FILE)
+        
+        termino = _normalizar(query)
+        def coincide(item):
+            titulo = item.get('nombre', '')
+            autor = item.get('autores', '')
+            return _coincide_producto(termino, titulo, autor, item.get('es_libro'))
+        return [p for p in catalogo if coincide(p)] if termino else list(catalogo)
     
-    def coincide(item):
-        titulo = item.get('nombre', '')
-        autor = item.get('autores', '')
-        return _coincide_producto(termino, titulo, autor, item.get('es_libro'))
+    # Enriquecer resultados en vivo con info de libros/autores
+    for item in resultados:
+        item['es_libro'] = _es_libro_magos_artesanas(item.get('nombre', ''), item.get('url', ''))
+        item['autores'] = _extraer_autor_magos_artesanas(item.get('nombre', ''))
     
-    return [p for p in catalogo if coincide(p)] if termino else list(catalogo)
+    return resultados
 
 
 def obtener_detalles(soup: BeautifulSoup, detalles: Dict) -> Dict:
