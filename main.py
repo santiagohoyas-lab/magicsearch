@@ -45,7 +45,7 @@ PAISES_TIENDAS = {
 PAIS_BANDERA = {'España': 'https://flagcdn.com/w40/es.png', 'Inglaterra': 'https://flagcdn.com/w40/gb.png'}
 TIENDA_PAIS = {t: p for p, ts in PAISES_TIENDAS.items() for t in ts}
 
-app = FastAPI(title='MagicSearch')
+app = FastAPI(title='Santitiendas')
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 app.add_middleware(
     CORSMiddleware,

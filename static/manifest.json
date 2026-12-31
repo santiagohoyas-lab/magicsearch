@@ -1,6 +1,6 @@
 {
-  "name": "MagicSearch - Buscador de Magia",
-  "short_name": "MagicSearch",
+  "name": "Santitiendas - Buscador de Magia",
+  "short_name": "Santitiendas",
   "description": "Compara precios de magia en tiendas de España e Inglaterra",
   "start_url": "/",
   "display": "standalone",

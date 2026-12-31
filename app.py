@@ -1167,7 +1167,7 @@ def _cargar_catalogo_caballo():
 
 # Configuración de la página
 st.set_page_config(
-    page_title="Buscador MagicSearch - Magia y trucos de ilusionismo",
+    page_title="Buscador Santitiendas - Magia y trucos de ilusionismo",
     page_icon="🎩",
     layout="wide"
 )
@@ -1217,7 +1217,7 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 # Título principal
-st.title("🎩 MagicSearch - Buscador de Magia")
+st.title("🎩 Santitiendas - Buscador de Magia")
 st.markdown("Busca productos de magia en varias tiendas y compara precios fácilmente")
 
 # Restaurar filtros/orden/vista guardados entre recargas

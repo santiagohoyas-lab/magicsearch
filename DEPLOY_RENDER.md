@@ -1,4 +1,4 @@
-# Despliegue gratis (Render) - MagicSearch web
+# Despliegue gratis (Render) - Santitiendas web
 
 ## Opción recomendada: Render (gratis)
 

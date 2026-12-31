@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>MagicSearch · Cargando</title>
+  <title>Santitiendas · Cargando</title>
   <meta name="description" content="Buscador de magia. Despertando el servidor...">
   <style>
     :root{
@@ -77,13 +77,13 @@
   <main class="card" id="card">
     <div class="badge"><span class="dot" aria-hidden="true"></span><span id="badge-text">Conectando con el servidor</span></div>
     <div class="wand" aria-hidden="true">🪄</div>
-    <h1>MagicSearch</h1>
+    <h1>Santitiendas</h1>
     <p class="sub">Tu buscador de magia. Estamos despertando el servidor para preparar la función.</p>
 
     <div class="loader" role="progressbar" aria-label="Cargando" aria-valuemin="0" aria-valuemax="100">
       <div class="bar" id="bar"></div>
     </div>
-    <div class="status" id="status">Despertando MagicSearch…</div>
+    <div class="status" id="status">Despertando Santitiendas…</div>
     <div class="hint" id="hint">En el plan gratuito esto puede tardar 30–60 segundos la primera vez.</div>
 
     <div class="actions">
@@ -105,7 +105,7 @@
     let done = false;
 
     const mensajes = [
-      'Despertando MagicSearch…',
+      'Despertando Santitiendas…',
       'Preparando el sombrero de copa…',
       'Barajando las tiendas…',
       'Afinando la varita mágica…',
@@ -152,7 +152,7 @@
             done = true;
             card.classList.add('ok');
             badgeEl.textContent = 'Servidor listo';
-            statusEl.textContent = '¡Listo! Entrando en MagicSearch…';
+            statusEl.textContent = '¡Listo! Entrando en Santitiendas…';
             hintEl.textContent = 'Redirigiendo a la aplicación.';
             setTimeout(() => { window.location.href = APP_URL; }, 700);
             return true;
