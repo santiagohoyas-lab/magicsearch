@@ -85,7 +85,7 @@
         {% for p in grupo %}{% if p.precio_num_val is defined %}{% endif %}{% endfor %}
         <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden" role="listitem">
           <div class="p-4 bg-slate-50 border-b border-slate-200 flex gap-4 items-start">
-            {% if principal.imagen %}<img src="{{ principal.imagen }}" alt="Imagen de {{ principal.nombre }}" class="w-20 h-20 object-contain rounded-lg bg-white border border-slate-200">{% endif %}
+            {% if principal.imagen %}<img src="{{ principal.imagen }}" alt="Imagen de {{ principal.nombre }}" class="w-20 h-20 object-contain rounded-lg bg-white border border-slate-200" referrerpolicy="no-referrer" loading="lazy">{% endif %}
             <div class="flex-1 min-w-0">
               <h3 class="font-bold text-slate-800 text-lg leading-snug">{{ principal.nombre }}</h3>
               {% if principal.autores %}<p class="text-sm text-slate-500 mt-1">✍️ {{ principal.autores }}</p>{% endif %}

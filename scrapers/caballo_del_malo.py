@@ -128,7 +128,25 @@ def buscar_productos(query: str) -> List[Dict[str, Any]]:
 
                 # Precio
                 precio_elem = p.find('span', class_='price')
-                precio = precio_elem.get_text(strip=True) if precio_elem else "Sin precio"
+                if precio_elem:
+                    ins = precio_elem.select_one('ins .woocommerce-Price-amount, ins .amount')
+                    amount_el = ins or precio_elem.select_one('.woocommerce-Price-amount, .amount')
+                    precio = amount_el.get_text(strip=True) if amount_el else precio_elem.get_text(strip=True)
+                    if 'El precio original' in precio:
+                        ins2 = precio_elem.select_one('ins .woocommerce-Price-amount, ins .amount')
+                        if ins2:
+                            precio = ins2.get_text(strip=True)
+                        else:
+                            m = re.findall(r'\d+[.,]\d{2}\s*€', precio)
+                            if m:
+                                precio = m[-1].strip()
+                    # Remove IVA text and normalize
+                    precio = re.sub(r'\s*\(?\s*IVA\s*(incluido|incl\.?)?\s*\)?', '', precio, flags=re.IGNORECASE).strip()
+                    m = re.match(r'^(\d+[.,]\d{2})\s*€$', precio)
+                    if m:
+                        precio = f"{m.group(1)} €"
+                else:
+                    precio = "Sin precio"
 
                 # Imagen
                 img_elem = p.find('img')

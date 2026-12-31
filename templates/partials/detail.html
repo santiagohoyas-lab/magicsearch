@@ -1,7 +1,7 @@
 <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
   <div>
     {% if d.imagen %}
-      <img src="{{ d.imagen }}" alt="{{ d.titulo or nombre or 'Producto' }}" class="w-full rounded-xl border border-slate-200 bg-white object-contain">
+      <img src="{{ d.imagen }}" alt="{{ d.titulo or nombre or 'Producto' }}" class="w-full rounded-xl border border-slate-200 bg-white object-contain" referrerpolicy="no-referrer" loading="lazy">
     {% else %}
       <div class="w-full aspect-square bg-slate-100 rounded-xl flex items-center justify-center text-slate-400" aria-hidden="true">Sin imagen</div>
     {% endif %}
