@@ -315,6 +315,8 @@ async def home(request: Request,
     # Por defecto al recargar: todas las tiendas de España, tipo Todos y búsqueda vacía
     prefs['filtro_tiendas'] = list(PAISES_TIENDAS.get('España', []))
     prefs['filtro_tipo'] = 'Todos'
+    prefs['filtro_solo_stock'] = False
+    prefs['ocultar_sin_precio'] = False
     prefs['ultima_query'] = ''
 
     params = request.query_params
