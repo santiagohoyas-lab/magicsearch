@@ -8,6 +8,7 @@ import json
 import time
 import urllib.request
 import urllib.parse
+from urllib.parse import urljoin
 import re
 import html
 from bs4 import BeautifulSoup
@@ -151,7 +152,13 @@ def _buscar_en_sitio_magos_artesanos(query: str) -> Any:
             
             # Convert to absolute URLs
             href = f"https://www.magosartesanos.com/contents/es/{url_rel}" if not url_rel.startswith('http') else url_rel
-            imagen = f"https://www.magosartesanos.com/contents/{imagen_rel}" if imagen_rel and not imagen_rel.startswith('http') else imagen_rel
+            # CSV images are relative to /contents/es/ (e.g., ../media/xxx.png -> /media/xxx.png)
+            if imagen_rel and not imagen_rel.startswith('http'):
+                # Resolve relative path: ../media/xxx.png -> /media/xxx.png
+                from urllib.parse import urljoin
+                imagen = urljoin('https://www.magosartesanos.com/contents/es/', imagen_rel)
+            else:
+                imagen = imagen_rel
             
             # Format price
             if precio and precio != '0.00':
