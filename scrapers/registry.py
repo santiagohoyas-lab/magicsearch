@@ -445,14 +445,14 @@ def _aplicar_fallbacks_genericos(soup: BeautifulSoup, detalles: Dict, url: str) 
                 detalles['en_stock'] = False
                 if not detalles.get('stock') or detalles.get('stock') == 'Consultar':
                     detalles['stock'] = 'Agotado'
-            elif any(x in fuente_clean for x in ['disponible', 'en stock', 'in stock', 'hay existencias', 'add to cart', 'añadir al carrito']):
+            elif any(x in fuente_clean for x in ['disponible', 'en stock', 'in stock', 'hay existencias', 'add to cart', 'añadir al carrito', 'ultimas unidades', 'últimas unidades', 'pocas unidades']):
                 detalles['en_stock'] = True
                 # Normalizar etiquetas ruidosas pero conservar si ya es clara
                 stock_val = str(detalles.get('stock') or '').strip()
-                if not stock_val or stock_val.lower() in ('consultar',) or 'disponible' in stock_val.lower():
-                    # Mantener cantidad si viene (ej. "Disponible 3 Artículos")
+                low_stock = stock_val.lower()
+                if not stock_val or low_stock in ('consultar',) or 'disponible' in low_stock or 'ultimas unidades' in low_stock or 'últimas unidades' in low_stock or 'pocas unidades' in low_stock:
                     m = re.search(r'(\d+)', stock_val)
-                    if m and int(m.group(1)) > 0 and 'disponible' in stock_val.lower():
+                    if m and int(m.group(1)) > 0 and ('disponible' in low_stock or 'unidad' in low_stock):
                         detalles['stock'] = f"En stock ({m.group(1)})"
                     else:
                         detalles['stock'] = 'En stock'

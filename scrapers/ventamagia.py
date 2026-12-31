@@ -61,7 +61,7 @@ def _buscar_en_sitio_ventamagia(query: str) -> Any:
                 if any(x in txt for x in ['agotado', 'sin stock', 'no disponible']):
                     en_stock = False
                     stock = 'Agotado'
-                elif any(x in txt for x in ['disponible', 'en stock', 'inmediata']):
+                elif any(x in txt for x in ['disponible', 'en stock', 'ultimas unidades', 'últimas unidades', 'pocas unidades', 'inmediata', 'ultimas unidades', 'últimas unidades', 'pocas unidades']):
                     en_stock = True
                     stock = 'En stock'
 

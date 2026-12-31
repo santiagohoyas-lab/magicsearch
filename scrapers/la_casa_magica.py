@@ -106,7 +106,7 @@ def _buscar_en_sitio_la_casa_magica(query: str) -> Any:
             avail = item.select_one('.product-availability, .availability')
             if avail:
                 txt = avail.get_text(strip=True).lower()
-                if any(x in txt for x in ['disponible', 'en stock', 'inmediata']):
+                if any(x in txt for x in ['disponible', 'en stock', 'ultimas unidades', 'últimas unidades', 'pocas unidades', 'inmediata', 'ultimas unidades', 'últimas unidades', 'pocas unidades']):
                     en_stock = True
                     stock = 'En stock'
                 elif any(x in txt for x in ['agotado', 'sin stock', 'no disponible']):

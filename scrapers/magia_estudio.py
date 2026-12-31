@@ -91,7 +91,7 @@ def _buscar_en_sitio_magia_estudio(query: str) -> Any:
                 if any(x in txt for x in ['agotado', 'sin stock', 'out of stock', 'no disponible']):
                     en_stock = False
                     stock = 'Agotado'
-                elif any(x in txt for x in ['disponible', 'en stock', 'in stock', 'inmediata']):
+                elif any(x in txt for x in ['disponible', 'en stock', 'ultimas unidades', 'últimas unidades', 'pocas unidades', 'in stock', 'inmediata']):
                     en_stock = True
                     stock = 'En stock'
             
