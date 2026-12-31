@@ -624,6 +624,9 @@ def _titulos_compatibles(tokens_a, formato_a, tit_a, tokens_b, formato_b, tit_b)
         ratio = len(menor) / max(1, len(mayor))
         if len(menor) >= 4 or ratio >= 0.85:
             return True
+        # Prefijo literal claro (título truncado en listado, ej. "Percepción en forma de...")
+        if len(palabras) >= 4 and len(corto) >= 18:
+            return True
     # Títulos cortos (ej. "La Única Reina"): solo si el núcleo corto es subconjunto
     u, v = set(tokens_a), set(tokens_b)
     menor, mayor = (u, v) if len(u) <= len(v) else (v, u)

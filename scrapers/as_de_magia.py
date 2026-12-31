@@ -91,9 +91,14 @@ def _buscar_en_sitio_as_de_magia(query: str) -> Any:
             href = a.get('href', '')
             if not nombre or not href:
                 continue
-            
+
             img = item.select_one('img')
             imagen = img.get('data-src') or img.get('src') or '' if img else ''
+            # Títulos truncados en listado ("..."): usar alt de imagen si está más completo
+            if nombre.endswith('...') and img:
+                alt = (img.get('alt') or '').strip()
+                if alt and len(alt) > len(nombre):
+                    nombre = alt
             
             price = item.select_one('.product-price-and-shipping .price, .price')
             precio = price.get_text(strip=True) if price else 'Consultar'

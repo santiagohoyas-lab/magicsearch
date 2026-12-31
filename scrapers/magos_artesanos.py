@@ -135,12 +135,12 @@ def _buscar_en_sitio_magos_artesanos(query: str) -> Any:
             if len(fields) < 11:
                 continue
                 
-            nombre = fields[2]  # Title
+            nombre = html.unescape(fields[2])  # Title
             url_rel = fields[6]  # URL (relative)
             precio = fields[10]  # Price
             imagen_rel = fields[7]  # ImageURL
-            descripcion = fields[4]  # Description
-            keywords = fields[27] if len(fields) > 27 else ''  # Keywords
+            descripcion = html.unescape(fields[4])  # Description
+            keywords = html.unescape(fields[27]) if len(fields) > 27 else ''  # Keywords
             
             if not nombre or not url_rel:
                 continue
