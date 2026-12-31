@@ -134,7 +134,7 @@ def _consultas_busqueda_tienda(tienda: str, query: str) -> List[str]:
     base = _normalizar(query)
     consultas = [query]
     
-    # Variantes sinónimas básicas
+    # Variantes sinónimas básicas (incluye cross-language para tiendas internacionales)
     sinonimos = {
         'libro': ['book', 'libros'],
         'dvd': ['video', 'vídeo'],
@@ -146,6 +146,37 @@ def _consultas_busqueda_tienda(tienda: str, query: str) -> List[str]:
         'teoria': ['teoría', 'theory'],
         'historia': ['history'],
         'biografia': ['biografía', 'biography'],
+        # Cross-language magic terms
+        'espejo': ['miroir', 'mirror'],
+        'miroir': ['espejo', 'mirror'],
+        'mirror': ['espejo', 'miroir'],
+        'varita': ['wand', 'baguette'],
+        'wand': ['varita', 'baguette'],
+        'baguette': ['varita', 'wand'],
+        'carta': ['card', 'carte'],
+        'card': ['carta', 'carte'],
+        'carte': ['carta', 'card'],
+        'moneda': ['coin', 'pièce'],
+        'coin': ['moneda', 'pièce'],
+        'pieza': ['piece', 'pièce'],
+        'mentalismo': ['mentalism', 'mentalisme'],
+        'mentalism': ['mentalismo', 'mentalisme'],
+        'mentalisme': ['mentalismo', 'mentalism'],
+        'levitacion': ['levitation', 'lévitation'],
+        'levitation': ['levitacion', 'lévitation'],
+        'aparicion': ['apparition', 'apparition'],
+        'desaparicion': ['disappearance', 'disparition'],
+        'seda': ['silk', 'soie'],
+        'silk': ['seda', 'soie'],
+        'soie': ['seda', 'silk'],
+        'anillo': ['ring', 'anneau'],
+        'ring': ['anillo', 'anneau'],
+        'anneau': ['anillo', 'ring'],
+        'bola': ['ball', 'balle'],
+        'ball': ['bola', 'balle'],
+        'carte': ['card', 'carta'],
+        'baraja': ['deck', 'jeu de cartes'],
+        'deck': ['baraja', 'jeu de cartes'],
     }
     
     for k, vs in sinonimos.items():
@@ -174,6 +205,36 @@ def _variantes_sinonimo_termino(termino: str) -> List[str]:
         'teoria': 'teoría',
         'historia': 'history',
         'biografia': 'biografía',
+        # Cross-language magic terms
+        'espejo': 'miroir',
+        'miroir': 'espejo',
+        'mirror': 'espejo',
+        'varita': 'wand',
+        'wand': 'varita',
+        'baguette': 'varita',
+        'carta': 'card',
+        'card': 'carta',
+        'carte': 'carta',
+        'moneda': 'coin',
+        'coin': 'moneda',
+        'pieza': 'piece',
+        'mentalism': 'mentalismo',
+        'mentalisme': 'mentalismo',
+        'levitacion': 'levitation',
+        'levitation': 'levitacion',
+        'lévitation': 'levitacion',
+        'aparicion': 'apparition',
+        'desaparicion': 'disappearance',
+        'seda': 'silk',
+        'silk': 'seda',
+        'soie': 'seda',
+        'anillo': 'ring',
+        'ring': 'anillo',
+        'anneau': 'anillo',
+        'bola': 'ball',
+        'ball': 'bola',
+        'baraja': 'deck',
+        'deck': 'baraja',
     }
     
     for k, v in sinonimos.items():

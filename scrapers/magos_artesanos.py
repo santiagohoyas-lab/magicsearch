@@ -140,7 +140,7 @@ def _buscar_en_sitio_magos_artesanos(query: str) -> Any:
 # ─── API pública ──────────────────────────────────────────────────────────────
 
 def buscar_productos(query: str) -> List[Dict[str, Any]]:
-    """Busca en Magos Artesanos."""
+    """Busca en Magos Artesanos (usa caché local + filtrado, sin búsqueda en vivo por JS)."""
     catalogo = None
     if (os.path.exists(CACHE_FILE)
             and time.time() - os.path.getmtime(CACHE_FILE) < 86400):
@@ -153,12 +153,9 @@ def buscar_productos(query: str) -> List[Dict[str, Any]]:
         catalogo = _construir_cache_magos_artesanos()
     catalogo = _enriquecer_autores_catalogo(catalogo, CACHE_FILE)
     
+    # Usar caché local para todas las búsquedas (el sitio usa JS para resultados)
     if not query:
-        return _buscar_en_sitio_magos_artesanos(query)
-    
-    resultados_sitio = _buscar_en_sitio_magos_artesanos(query)
-    if isinstance(resultados_sitio, str):
-        return resultados_sitio
+        return catalogo
     
     termino = _normalizar(query)
     
@@ -167,7 +164,7 @@ def buscar_productos(query: str) -> List[Dict[str, Any]]:
         autor = item.get('autores', '')
         return _coincide_producto(termino, titulo, autor, item.get('es_libro'))
     
-    return [p for p in resultados_sitio if coincide(p)] if termino else list(resultados_sitio)
+    return [p for p in catalogo if coincide(p)] if termino else list(catalogo)
 
 
 def obtener_detalles(soup: BeautifulSoup, detalles: Dict) -> Dict:

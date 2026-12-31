@@ -1,19 +1,17 @@
-"""Scraper para Wonderland Magic (wonderlandmagic.es)
-PrestaShop con caché de productos.
+"""Scraper para Wonderland Magic (wonderlandmagic.com)
+NOTA: El dominio wonderlandmagic.com redirige a magictricks.com (tienda USA).
+El sitio original ya no está operativo. Usa solo caché local (vacía por ahora).
 """
 
 import os
 import json
-import time
 import urllib.request
 import urllib.parse
 import re
-import html
 from bs4 import BeautifulSoup
 from typing import List, Dict, Any
 
 from .base import (
-    timeout_tienda,
     _normalizar,
     _coincide_producto,
     _extraer_autor_libro,
@@ -21,78 +19,44 @@ from .base import (
 )
 
 
-# ─── Búsqueda en sitio web ────────────────────────────────────────────────────
-
-def _buscar_en_sitio_wonderland_magic(query: str) -> Any:
-    """Busca en Wonderland Magic usando su buscador."""
-    query_encoded = urllib.parse.quote(query)
-    url = f"https://wonderlandmagic.es/busqueda?controller=search&s={query_encoded}"
-
-    headers = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'}
-    req = urllib.request.Request(url, headers=headers)
-
-    try:
-        with urllib.request.urlopen(req, timeout=timeout_tienda('Wonderland Magic')) as resp:
-            html = resp.read().decode('utf-8')
-        soup = BeautifulSoup(html, 'html.parser')
-        productos = soup.select('article.product-miniature, .js-product-miniature')
-        resultados = []
-
-        for item in productos:
-            a = item.select_one('.product-title a, h2 a, h3 a')
-            if not a:
-                continue
-            nombre = a.get_text(strip=True)
-            href = a.get('href', '')
-            if not nombre or not href:
-                continue
-
-            img = item.select_one('img')
-            imagen = img.get('data-src') or img.get('src') or '' if img else ''
-
-            price = item.select_one('.product-price-and-shipping .price, .price')
-            precio = price.get_text(strip=True) if price else 'Consultar'
-
-            stock = 'Consultar'
-            en_stock = False
-            avail = item.select_one('.product-availability, .availability')
-            if avail:
-                txt = avail.get_text(strip=True).lower()
-                if any(x in txt for x in ['disponible', 'en stock', 'inmediata']):
-                    en_stock = True
-                    stock = 'En stock'
-                elif any(x in txt for x in ['agotado', 'sin stock', 'no disponible']):
-                    en_stock = False
-                    stock = 'Agotado'
-
-            resultados.append({
-                'nombre': nombre, 'precio': precio, 'url': href,
-                'imagen': imagen, 'stock': stock, 'en_stock': en_stock,
-                'tienda': 'Wonderland Magic'
-            })
-        return resultados
-    except Exception as e:
-        return f"Error Wonderland Magic: {e}"
-
-
 # ─── API pública ──────────────────────────────────────────────────────────────
 
+CACHE_FILE = os.path.join(os.path.dirname(__file__), 'wonderland_magic_products_cache.json')
+
+def _construir_cache_wonderland_magic() -> List[Dict]:
+    """Construye caché - el sitio original ya no existe (redirige a magictricks.com)."""
+    return []
+
 def buscar_productos(query: str) -> List[Dict[str, Any]]:
-    """Busca en Wonderland Magic."""
-    resultados = _buscar_en_sitio_wonderland_magic(query)
-    if isinstance(resultados, str):
-        return resultados
+    """Busca en Wonderland Magic (solo caché local, el sitio ya no está operativo)."""
+    # Cargar caché local
+    catalogo = []
+    if os.path.exists(CACHE_FILE):
+        try:
+            with open(CACHE_FILE, 'r', encoding='utf-8') as f:
+                catalogo = json.load(f)
+        except (OSError, json.JSONDecodeError):
+            catalogo = []
+    if not catalogo:
+        catalogo = _construir_cache_wonderland_magic()
+        with open(CACHE_FILE, 'w', encoding='utf-8') as f:
+            json.dump(catalogo, f, ensure_ascii=False)
 
     if not query:
-        return resultados
+        return catalogo
 
-    termino = _normalizar(query)
+    # Usar variantes de sinónimos (cross-language) para filtrado
+    from .base import _variantes_sinonimo_termino
+    variantes = _variantes_sinonimo_termino(query)
 
     def coincide(item):
         titulo = item.get('nombre', '')
-        return _coincide_producto(termino, titulo, '', _es_libro_wonderland_magic(item.get('url', ''), titulo))
+        for var in variantes:
+            if _coincide_producto(var, titulo, '', _es_libro_wonderland_magic(item.get('url', ''), titulo)):
+                return True
+        return False
 
-    return [p for p in resultados if coincide(p)] if termino else list(resultados)
+    return [p for p in catalogo if coincide(p)] if variantes else list(catalogo)
 
 
 def obtener_detalles(soup: BeautifulSoup, detalles: Dict) -> Dict:

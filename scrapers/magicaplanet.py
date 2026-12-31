@@ -24,46 +24,61 @@ from .base import (
 # ─── Búsqueda en sitio web ────────────────────────────────────────────────────
 
 def _buscar_en_sitio_magicaplanet(query: str) -> Any:
-    """Busca en MagicaPlanet usando su buscador."""
-    query_encoded = urllib.parse.quote(query)
-    url = f"https://magicaplanet.com/busqueda?controller=search&s={query_encoded}"
+    """Busca en MagicaPlanet usando su buscador (POST a 800magicatalog.php)."""
+    url = "https://magicaplanet.com/800magicatalog.php"
+    data = urllib.parse.urlencode({
+        'rec': query,
+        'go': 'Voir d\'autres résultats',
+        'recdet': '1',
+        'ouet': 'et'
+    }).encode()
 
-    headers = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'}
-    req = urllib.request.Request(url, headers=headers)
+    headers = {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+        'Content-Type': 'application/x-www-form-urlencoded',
+        'Referer': 'https://magicaplanet.com/'
+    }
+    req = urllib.request.Request(url, data=data, headers=headers, method='POST')
 
     try:
         with urllib.request.urlopen(req, timeout=timeout_tienda('MagicaPlanet')) as resp:
             html = resp.read().decode('utf-8')
         soup = BeautifulSoup(html, 'html.parser')
-        productos = soup.select('article.product-miniature, .js-product-miniature')
+        # Productos están en <article itemscope="" itemtype="http://schema.org/Product">
+        productos = soup.select('article[itemtype*="Product"]')
         resultados = []
 
         for item in productos:
-            a = item.select_one('.product-title a, h2 a, h3 a')
-            if not a:
+            # Nombre y URL
+            h2 = item.select_one('h2.titreRecAffdet a[itemprop="url"]')
+            if not h2:
                 continue
-            nombre = a.get_text(strip=True)
-            href = a.get('href', '')
+            nombre_span = h2.select_one('span[itemprop="name"]')
+            nombre = nombre_span.get_text(strip=True) if nombre_span else h2.get_text(strip=True)
+            href = h2.get('href', '')
             if not nombre or not href:
                 continue
+            if not href.startswith('http'):
+                href = 'https://magicaplanet.com' + href
 
-            img = item.select_one('img')
-            imagen = img.get('data-src') or img.get('src') or '' if img else ''
+            # Imagen
+            img = item.select_one('img.icoprod[itemprop="image"]')
+            imagen = img.get('src', '') if img else ''
+            if imagen.startswith('/'):
+                imagen = 'https://magicaplanet.com' + imagen
 
-            price = item.select_one('.product-price-and-shipping .price, .price')
-            precio = price.get_text(strip=True) if price else 'Consultar'
+            # Precio
+            price_el = item.select_one('[itemprop="price"]')
+            if price_el:
+                precio = price_el.get_text(strip=True)
+                if '€' not in precio:
+                    precio = precio + ' €'
+            else:
+                precio = 'Consultar'
 
-            stock = 'Consultar'
-            en_stock = False
-            avail = item.select_one('.product-availability, .availability')
-            if avail:
-                txt = avail.get_text(strip=True).lower()
-                if any(x in txt for x in ['disponible', 'en stock', 'inmediata']):
-                    en_stock = True
-                    stock = 'En stock'
-                elif any(x in txt for x in ['agotado', 'sin stock', 'no disponible']):
-                    en_stock = False
-                    stock = 'Agotado'
+            # Stock: asumimos en stock si tiene precio
+            stock = 'En stock'
+            en_stock = True
 
             resultados.append({
                 'nombre': nombre, 'precio': precio, 'url': href,
@@ -86,13 +101,18 @@ def buscar_productos(query: str) -> List[Dict[str, Any]]:
     if not query:
         return resultados
 
-    termino = _normalizar(query)
+    # Usar variantes de sinónimos (cross-language) para filtrado
+    from .base import _variantes_sinonimo_termino
+    variantes = _variantes_sinonimo_termino(query)
 
     def coincide(item):
         titulo = item.get('nombre', '')
-        return _coincide_producto(termino, titulo, '', _es_libro_magicaplanet(item.get('url', '')))
+        for var in variantes:
+            if _coincide_producto(var, titulo, '', _es_libro_magicaplanet(item.get('url', ''))):
+                return True
+        return False
 
-    return [p for p in resultados if coincide(p)] if termino else list(resultados)
+    return [p for p in resultados if coincide(p)]
 
 
 def obtener_detalles(soup: BeautifulSoup, detalles: Dict) -> Dict:

@@ -1,1 +1,277 @@
-[]
+[
+  {
+    "nombre": "Separación de Perlas - Grande",
+    "precio": "Consultar",
+    "url": "https://www.magosartesanos.com/contents/es/p73146_Separacion-de-Perlas---Grande.html",
+    "imagen": "",
+    "stock": "Consultar",
+    "en_stock": true,
+    "tienda": "Magos Artesanos",
+    "es_libro": false,
+    "autores": ""
+  },
+  {
+    "nombre": "Flash Lighter by Efimov Flash",
+    "precio": "Consultar",
+    "url": "https://www.magosartesanos.com/contents/es/p73145_Flash-Lighter-by-Efimov-Flash.html",
+    "imagen": "",
+    "stock": "Consultar",
+    "en_stock": true,
+    "tienda": "Magos Artesanos",
+    "es_libro": false,
+    "autores": ""
+  },
+  {
+    "nombre": "Flash Marker by Efimov Flash",
+    "precio": "Consultar",
+    "url": "https://www.magosartesanos.com/contents/es/p73144_Flash-Marker-by-Efimov-Flash.html",
+    "imagen": "",
+    "stock": "Consultar",
+    "en_stock": true,
+    "tienda": "Magos Artesanos",
+    "es_libro": false,
+    "autores": ""
+  },
+  {
+    "nombre": "Botella Desaparición de Leche",
+    "precio": "Consultar",
+    "url": "https://www.magosartesanos.com/contents/es/p73143_Producto-6148.html",
+    "imagen": "",
+    "stock": "Consultar",
+    "en_stock": true,
+    "tienda": "Magos Artesanos",
+    "es_libro": false,
+    "autores": ""
+  },
+  {
+    "nombre": "Santa Pom Pom by Gustavo Raley",
+    "precio": "Consultar",
+    "url": "https://www.magosartesanos.com/contents/es/p73142_Santa-Pom-Pom-by-Gustavo-Raley.html",
+    "imagen": "",
+    "stock": "Consultar",
+    "en_stock": true,
+    "tienda": "Magos Artesanos",
+    "es_libro": false,
+    "autores": ""
+  },
+  {
+    "nombre": "Desaparición Botella de Coca-Cola Deluxe",
+    "precio": "Consultar",
+    "url": "https://www.magosartesanos.com/contents/es/p73141_Desaparicion-Botella-de-Coca-Cola-Deluxe.html",
+    "imagen": "",
+    "stock": "Consultar",
+    "en_stock": true,
+    "tienda": "Magos Artesanos",
+    "es_libro": false,
+    "autores": ""
+  },
+  {
+    "nombre": "Crystal Prison by Flat Base",
+    "precio": "Consultar",
+    "url": "https://www.magosartesanos.com/contents/es/p73140_Crystal-Prison-by-Flat-Base.html",
+    "imagen": "",
+    "stock": "Consultar",
+    "en_stock": true,
+    "tienda": "Magos Artesanos",
+    "es_libro": false,
+    "autores": ""
+  },
+  {
+    "nombre": "Marco Firmado by Pitata",
+    "precio": "Consultar",
+    "url": "https://www.magosartesanos.com/contents/es/p73138_Marco-Firmado-by-Pitata.html",
+    "imagen": "",
+    "stock": "Consultar",
+    "en_stock": true,
+    "tienda": "Magos Artesanos",
+    "es_libro": false,
+    "autores": ""
+  },
+  {
+    "nombre": "Spirit Deck by TCC",
+    "precio": "Consultar",
+    "url": "https://www.magosartesanos.com/contents/es/p73137_Spirit-Deck-by-TCC.html",
+    "imagen": "",
+    "stock": "Consultar",
+    "en_stock": true,
+    "tienda": "Magos Artesanos",
+    "es_libro": false,
+    "autores": ""
+  },
+  {
+    "nombre": "Over Clear by Jin Hyoung Han",
+    "precio": "Consultar",
+    "url": "https://www.magosartesanos.com/contents/es/p73136_Over-Clear-by-Jin-Hyoung-Han.html",
+    "imagen": "",
+    "stock": "Consultar",
+    "en_stock": true,
+    "tienda": "Magos Artesanos",
+    "es_libro": false,
+    "autores": ""
+  },
+  {
+    "nombre": "Cube Card by Tora Magic",
+    "precio": "Consultar",
+    "url": "https://www.magosartesanos.com/contents/es/p73139_Producto-6144.html",
+    "imagen": "",
+    "stock": "Consultar",
+    "en_stock": true,
+    "tienda": "Magos Artesanos",
+    "es_libro": false,
+    "autores": ""
+  },
+  {
+    "nombre": "Ruleta Grapadoras",
+    "precio": "Consultar",
+    "url": "https://www.magosartesanos.com/contents/es/p73135_Ruleta-Grapadoras.html",
+    "imagen": "",
+    "stock": "Consultar",
+    "en_stock": true,
+    "tienda": "Magos Artesanos",
+    "es_libro": false,
+    "autores": ""
+  },
+  {
+    "nombre": "Time Force by Juan Miguel",
+    "precio": "Consultar",
+    "url": "https://www.magosartesanos.com/contents/es/p73133_Time-Force-by-Juan-Miguel.html",
+    "imagen": "",
+    "stock": "Consultar",
+    "en_stock": true,
+    "tienda": "Magos Artesanos",
+    "es_libro": false,
+    "autores": ""
+  },
+  {
+    "nombre": "Gancho Mágico by Juan Miguel",
+    "precio": "Consultar",
+    "url": "https://www.magosartesanos.com/contents/es/p73132_Producto-6137.html",
+    "imagen": "",
+    "stock": "Consultar",
+    "en_stock": true,
+    "tienda": "Magos Artesanos",
+    "es_libro": false,
+    "autores": ""
+  },
+  {
+    "nombre": "Cinema by Gustavo Raley",
+    "precio": "Consultar",
+    "url": "https://www.magosartesanos.com/contents/es/p73130_Cinema-by-Gustavo-Raley.html",
+    "imagen": "",
+    "stock": "Consultar",
+    "en_stock": true,
+    "tienda": "Magos Artesanos",
+    "es_libro": false,
+    "autores": ""
+  },
+  {
+    "nombre": "Detrás del Arte by Gustavo Raley",
+    "precio": "Consultar",
+    "url": "https://www.magosartesanos.com/contents/es/p73129_Detras-del-Arte-by-Gustavo-Raley.html",
+    "imagen": "",
+    "stock": "Consultar",
+    "en_stock": true,
+    "tienda": "Magos Artesanos",
+    "es_libro": false,
+    "autores": ""
+  },
+  {
+    "nombre": "Predicción Calculada by Bodie Blake",
+    "precio": "Consultar",
+    "url": "https://www.magosartesanos.com/contents/es/p73128_Prediccion-Calculada-by-Bodie-Blake.html",
+    "imagen": "",
+    "stock": "Consultar",
+    "en_stock": true,
+    "tienda": "Magos Artesanos",
+    "es_libro": false,
+    "autores": ""
+  },
+  {
+    "nombre": "Bolsa Triple Cambio Deluxe by Bodie Blake",
+    "precio": "Consultar",
+    "url": "https://www.magosartesanos.com/contents/es/p73127_Bolsa-Triple-Cambio-Deluxe-by-Bodie-Blake.html",
+    "imagen": "",
+    "stock": "Consultar",
+    "en_stock": true,
+    "tienda": "Magos Artesanos",
+    "es_libro": false,
+    "autores": ""
+  },
+  {
+    "nombre": "Ultra Sharpie Neo by Magic Pro Ideas",
+    "precio": "Consultar",
+    "url": "https://www.magosartesanos.com/contents/es/p73125_Producto-6130.html",
+    "imagen": "",
+    "stock": "Consultar",
+    "en_stock": true,
+    "tienda": "Magos Artesanos",
+    "es_libro": false,
+    "autores": ""
+  },
+  {
+    "nombre": "The Grip by Magic Pro Ideas",
+    "precio": "Consultar",
+    "url": "https://www.magosartesanos.com/contents/es/p73124_The-Grip-by-Magic-Pro-Ideas.html",
+    "imagen": "",
+    "stock": "Consultar",
+    "en_stock": true,
+    "tienda": "Magos Artesanos",
+    "es_libro": false,
+    "autores": ""
+  },
+  {
+    "nombre": "26 Way Forcing Deck by Bodie Blake",
+    "precio": "Consultar",
+    "url": "https://www.magosartesanos.com/contents/es/p73123_26-Way-Forcing-Deck-by-Bodie-Blake.html",
+    "imagen": "",
+    "stock": "Consultar",
+    "en_stock": true,
+    "tienda": "Magos Artesanos",
+    "es_libro": false,
+    "autores": ""
+  },
+  {
+    "nombre": "Recambio One 2 Tree",
+    "precio": "Consultar",
+    "url": "https://www.magosartesanos.com/contents/es/p73122_Recambio-One-2-Tree.html",
+    "imagen": "",
+    "stock": "Consultar",
+    "en_stock": true,
+    "tienda": "Magos Artesanos",
+    "es_libro": false,
+    "autores": ""
+  },
+  {
+    "nombre": "One 2 Tree by Boris Wild",
+    "precio": "Consultar",
+    "url": "https://www.magosartesanos.com/contents/es/p73121_One-2-Tree-by-Boris-Wild.html",
+    "imagen": "",
+    "stock": "Consultar",
+    "en_stock": true,
+    "tienda": "Magos Artesanos",
+    "es_libro": false,
+    "autores": ""
+  },
+  {
+    "nombre": "Free Drink by Peter Kamp",
+    "precio": "Consultar",
+    "url": "https://www.magosartesanos.com/contents/es/p73120_Free-Drink-by-Peter-Kamp.html",
+    "imagen": "",
+    "stock": "Consultar",
+    "en_stock": true,
+    "tienda": "Magos Artesanos",
+    "es_libro": false,
+    "autores": ""
+  },
+  {
+    "nombre": "Mental Post-It Pad",
+    "precio": "Consultar",
+    "url": "https://www.magosartesanos.com/contents/es/p73119_Mental-Post-It-Pad-by-Michel.html",
+    "imagen": "",
+    "stock": "Consultar",
+    "en_stock": true,
+    "tienda": "Magos Artesanos",
+    "es_libro": false,
+    "autores": ""
+  }
+]

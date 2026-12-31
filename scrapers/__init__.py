@@ -65,12 +65,9 @@ from .info_catalogo_magilandia import (
     info_catalogo_magilandia,
     _cargar_catalogo_magilandia,
 )
-from .closeupmagicshop import (
-    _lanzar_sync_catalogo_closeupmagicshop,
-)
-from .magia_estudio import (
-    _lanzar_sync_catalogo_magia_estudio,
-)
+# from .closeupmagicshop import (
+#     _lanzar_sync_catalogo_closeupmagicshop,
+# )
 
 __all__ = [
     # Config
@@ -135,6 +132,4 @@ __all__ = [
     'iniciar_instalacion_chromium',
     'info_catalogo_magilandia',
     '_cargar_catalogo_magilandia',
-    '_lanzar_sync_catalogo_closeupmagicshop',
-    '_lanzar_sync_catalogo_magia_estudio',
 ]

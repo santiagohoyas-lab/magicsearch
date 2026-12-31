@@ -1,15 +1,13 @@
 """Scraper para CloseUpMagicShop (closeupmagicshop.com)
-Shopify con búsqueda por JSON.
+PrestaShop con módulo iqitsearch. Búsqueda en vivo con fallback a caché.
 """
 
 import os
 import json
-import time
 import urllib.request
 import urllib.parse
 import re
 import html
-import threading
 from bs4 import BeautifulSoup
 from typing import List, Dict, Any
 
@@ -18,101 +16,32 @@ from .base import (
     _normalizar,
     _coincide_producto,
     _extraer_autor_libro,
-    _enriquecer_autores_catalogo,
 )
-
-
-# ─── Sincronización de catálogo en background ────────────────────────────────────
-
-_CLOSEUP_SYNC_TS = 0
-
-def _ruta_cache_closeupmagicshop() -> str:
-    return os.path.join(os.path.dirname(os.path.dirname(__file__)), 'closeupmagicshop_products_cache.json')
-
-def _sincronizar_catalogo_closeupmagicshop() -> None:
-    """Descarga el catálogo completo de CloseUpMagicShop en background."""
-    global _CLOSEUP_SYNC_TS
-    ahora = time.time()
-    if ahora - _CLOSEUP_SYNC_TS < 6 * 3600:  # máx. cada 6 horas
-        return
-    _CLOSEUP_SYNC_TS = ahora
-    cache_file = _ruta_cache_closeupmagicshop()
-    try:
-        # Si el caché es reciente (< 2h), no sobrescribir
-        if os.path.exists(cache_file) and ahora - os.path.getmtime(cache_file) < 7200:
-            return
-        # Reconstruir caché (esto llama a la API Shopify)
-        _construir_cache_closeupmagicshop(cache_file)
-    except Exception:
-        pass
-
-def _lanzar_sync_catalogo_closeupmagicshop() -> None:
-    """Lanza la sincronización en background sin bloquear."""
-    threading.Thread(target=_sincronizar_catalogo_closeupmagicshop,
-                     name='closeupmagicshop-catalog-sync', daemon=True).start()
-
-
-# ─── Construcción de caché ────────────────────────────────────────────────────
-
-def _construir_cache_closeupmagicshop(cache_file: str) -> List[Dict]:
-    """Construye el caché de CloseUpMagicShop (Shopify)."""
-    base = 'https://closeupmagicshop.com/products.json'
-    headers = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'}
-    catalogo = []
-
-    try:
-        req = urllib.request.Request(base, headers=headers)
-        with urllib.request.urlopen(req, timeout=timeout_tienda('CloseUpMagicShop')) as resp:
-            data = json.loads(resp.read().decode('utf-8'))
-        products = data.get('products', [])
-        for p in products:
-            nombre = html.unescape(p.get('title', ''))
-            precio = ''
-            if p.get('variants'):
-                precio = p['variants'][0].get('price', '')
-                if precio:
-                    precio = f"{float(precio):.2f}".replace('.', ',') + ' €'
-            imagen = p.get('image', {}).get('src', '') if p.get('image') else ''
-            url = f"https://closeupmagicshop.com/products/{p.get('handle', '')}"
-            catalogo.append({
-                'nombre': nombre,
-                'precio': precio or 'Consultar',
-                'url': url,
-                'imagen': imagen,
-                'stock': 'En stock' if any(v.get('available', False) for v in p.get('variants', [])) else 'Agotado',
-                'en_stock': any(v.get('available', False) for v in p.get('variants', [])),
-                'tienda': 'CloseUpMagicShop',
-                'es_libro': 'book' in nombre.lower() or 'libro' in nombre.lower(),
-                'autores': _extraer_autor_libro(nombre, '')
-            })
-    except Exception as e:
-        print(f'Error construyendo caché CloseUpMagicShop: {e}')
-
-    with open(cache_file, 'w', encoding='utf-8') as f:
-        json.dump(catalogo, f, ensure_ascii=False)
-    print(f'Cache CloseUpMagicShop guardado: {len(catalogo)} productos')
-    return catalogo
 
 
 # ─── Búsqueda en sitio web ────────────────────────────────────────────────────
 
 def _buscar_en_sitio_closeupmagicshop(query: str) -> Any:
-    """Busca en CloseUpMagicShop usando su buscador."""
+    """Busca en CloseUpMagicShop (PrestaShop con módulo iqitsearch)."""
     query_encoded = urllib.parse.quote(query)
-    url = f"https://closeupmagicshop.com/search?q={query_encoded}"
+    url = f"https://www.closeupmagicshop.com/module/iqitsearch/searchiqit?s={query_encoded}"
 
-    headers = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'}
+    headers = {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+        'Referer': 'https://www.closeupmagicshop.com/',
+    }
     req = urllib.request.Request(url, headers=headers)
 
     try:
         with urllib.request.urlopen(req, timeout=timeout_tienda('CloseUpMagicShop')) as resp:
             html = resp.read().decode('utf-8')
         soup = BeautifulSoup(html, 'html.parser')
-        productos = soup.select('.product-card, .grid-view-item, .product-item')
+        # PrestaShop product selectors
+        productos = soup.select('.product-miniature, .js-product-miniature, .product-item, article.product')
         resultados = []
 
         for item in productos:
-            a = item.select_one('a[href*="/products/"]')
+            a = item.select_one('a.product-title, .product-title a, h2 a, h3 a, a[href*="/product/"]')
             if not a:
                 continue
             nombre = a.get_text(strip=True)
@@ -120,19 +49,31 @@ def _buscar_en_sitio_closeupmagicshop(query: str) -> Any:
             if not nombre or not href:
                 continue
             if not href.startswith('http'):
-                href = 'https://closeupmagicshop.com' + href
+                href = 'https://www.closeupmagicshop.com' + ('/' if not href.startswith('/') else '') + href
 
             img = item.select_one('img')
-            imagen = img.get('src') or img.get('data-src') or '' if img else ''
+            imagen = img.get('data-src') or img.get('src') or '' if img else ''
             if imagen.startswith('//'):
                 imagen = 'https:' + imagen
 
-            price = item.select_one('.price-item--regular, .price')
+            price = item.select_one('.product-price-and-shipping .price, .price, .product-price')
             precio = price.get_text(strip=True) if price else 'Consultar'
+
+            stock = 'Consultar'
+            en_stock = True
+            avail = item.select_one('.product-availability, .availability, .stock')
+            if avail:
+                txt = avail.get_text(strip=True).lower()
+                if any(x in txt for x in ['agotado', 'sin stock', 'out of stock', 'no disponible']):
+                    en_stock = False
+                    stock = 'Agotado'
+                elif any(x in txt for x in ['disponible', 'en stock', 'in stock', 'inmediata']):
+                    en_stock = True
+                    stock = 'En stock'
 
             resultados.append({
                 'nombre': nombre, 'precio': precio, 'url': href,
-                'imagen': imagen, 'stock': 'Consultar', 'en_stock': True,
+                'imagen': imagen, 'stock': stock, 'en_stock': en_stock,
                 'tienda': 'CloseUpMagicShop'
             })
         return resultados
@@ -142,36 +83,40 @@ def _buscar_en_sitio_closeupmagicshop(query: str) -> Any:
 
 # ─── API pública ──────────────────────────────────────────────────────────────
 
+CACHE_FILE = os.path.join(os.path.dirname(__file__), 'closeupmagicshop_products_cache.json')
+
 def buscar_productos(query: str) -> List[Dict[str, Any]]:
-    """Busca en CloseUpMagicShop."""
-    cache_file = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'closeupmagicshop_products_cache.json')
-    catalogo = None
-    if (os.path.exists(cache_file)
-            and time.time() - os.path.getmtime(cache_file) < 86400):
-        try:
-            with open(cache_file, 'r', encoding='utf-8') as f:
-                catalogo = json.load(f)
-        except (OSError, json.JSONDecodeError):
-            catalogo = None
-    if catalogo is None:
-        catalogo = _construir_cache_closeupmagicshop(cache_file)
-    catalogo = _enriquecer_autores_catalogo(catalogo, cache_file)
+    """Busca en CloseUpMagicShop con fallback a caché."""
+    # Intentar búsqueda en vivo
+    resultados_sitio = _buscar_en_sitio_closeupmagicshop(query)
+    
+    # Si falla (Cloudflare/bloqueo), usar caché local
+    if isinstance(resultados_sitio, str):
+        catalogo = []
+        if os.path.exists(CACHE_FILE):
+            try:
+                with open(CACHE_FILE, 'r', encoding='utf-8') as f:
+                    catalogo = json.load(f)
+            except (OSError, json.JSONDecodeError):
+                catalogo = []
+        resultados_sitio = catalogo
 
     if not query:
-        return _buscar_en_sitio_closeupmagicshop(query)
-
-    resultados_sitio = _buscar_en_sitio_closeupmagicshop(query)
-    if isinstance(resultados_sitio, str):
         return resultados_sitio
-
-    termino = _normalizar(query)
+    
+    # Usar variantes de sinónimos (cross-language) para filtrado
+    from .base import _variantes_sinonimo_termino
+    variantes = _variantes_sinonimo_termino(query)
 
     def coincide(item):
         titulo = item.get('nombre', '')
         autor = item.get('autores', '')
-        return _coincide_producto(termino, titulo, autor, item.get('es_libro'))
+        for var in variantes:
+            if _coincide_producto(var, titulo, autor, item.get('es_libro')):
+                return True
+        return False
 
-    return [p for p in resultados_sitio if coincide(p)] if termino else list(resultados_sitio)
+    return [p for p in resultados_sitio if coincide(p)] if variantes else list(resultados_sitio)
 
 
 def obtener_detalles(soup: BeautifulSoup, detalles: Dict) -> Dict:
