@@ -258,6 +258,7 @@ _DETALLE_HANDLERS: Dict[str, Callable] = {
     'closeupmagicshop.com': closeupmagicshop.obtener_detalles,
     'tiendamagia.com': tiendamagia.obtener_detalles,
     'magilandia.es': magilandia.obtener_detalles,
+    'wonderlandmagic.shop': wonderland_magic.obtener_detalles,
     'wonderlandmagic.es': wonderland_magic.obtener_detalles,
     'tiendamagiatamariz.com': tienda_magia_tamariz.obtener_detalles,
     'ventamagia.com': ventamagia.obtener_detalles,
