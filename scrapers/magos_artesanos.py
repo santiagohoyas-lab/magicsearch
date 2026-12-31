@@ -68,7 +68,7 @@ def _construir_cache_magos_artesanos(cache_file: str = CACHE_FILE) -> List[Dict]
                         'url': href,
                         'imagen': imagen,
                         'stock': 'Consultar',
-                        'en_stock': True,
+                        'en_stock': None,
                         'tienda': 'Magos Artesanos',
                         'es_libro': _es_libro_magos_artesanas(nombre, href),
                         'autores': _extraer_autor_magos_artesanas(nombre)
@@ -175,7 +175,7 @@ def _buscar_en_sitio_magos_artesanos(query: str) -> Any:
                 'url': href,
                 'imagen': imagen,
                 'stock': 'Consultar',
-                'en_stock': True,
+                'en_stock': None,
                 'tienda': 'Magos Artesanos'
             })
         return resultados
@@ -250,7 +250,16 @@ def obtener_detalles(soup: BeautifulSoup, detalles: Dict) -> Dict:
                     if isinstance(offers, dict):
                         availability = offers.get('availability', '')
                         en_stock = 'InStock' in availability
-                        detalles['stock_detalle'] = "En stock" if en_stock else ("Agotado" if 'OutOfStock' in availability else "Desconocido")
+                        if en_stock:
+                            detalles['stock_detalle'] = "En stock"
+                            detalles['stock'] = "En stock"
+                            detalles['en_stock'] = True
+                        elif 'OutOfStock' in availability:
+                            detalles['stock_detalle'] = "Agotado"
+                            detalles['stock'] = "¡SIN STOCK!"
+                            detalles['en_stock'] = False
+                        else:
+                            detalles['stock_detalle'] = "Desconocido"
                     break
         except json.JSONDecodeError:
             continue

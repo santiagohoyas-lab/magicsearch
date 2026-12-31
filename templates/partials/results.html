@@ -108,10 +108,12 @@
                 {% if oferta.precio_eur %}<span class="text-slate-400 font-normal text-xs">({{ oferta.precio_eur }})</span>{% endif %}
               </div>
               <div class="min-w-[120px]">
-                {% if oferta.en_stock %}
+                {% if oferta.en_stock is true %}
                   <span class="px-2 py-1 rounded-md bg-green-100 text-green-700 text-xs font-semibold" aria-label="En stock">✅ {{ oferta.stock or 'En stock' }}</span>
-                {% else %}
+                {% elif oferta.en_stock is false %}
                   <span class="px-2 py-1 rounded-md bg-red-100 text-red-700 text-xs font-semibold" aria-label="Sin stock">❌ {{ oferta.stock or 'Sin stock' }}</span>
+                {% else %}
+                  <span class="px-2 py-1 rounded-md bg-slate-100 text-slate-600 text-xs font-semibold" aria-label="Disponibilidad a consultar">ℹ️ {{ oferta.stock or 'Consultar' }}</span>
                 {% endif %}
               </div>
               <div class="flex gap-2 ml-auto">
@@ -139,10 +141,12 @@
           {% set pais = tienda_pais.get(p.tienda,'') %}
           {% if pais_bandera.get(pais) %}<img src="{{ pais_bandera.get(pais) }}" class="w-5 h-3.5 object-cover rounded-sm border border-slate-200" alt="Bandera de {{ pais }}">{% endif %}
           <span class="inline-flex items-center px-2 py-1 rounded-md bg-blue-100 text-blue-700 text-xs font-semibold">{{ p.tienda }}</span>
-          {% if p.en_stock %}
+          {% if p.en_stock is true %}
             <span class="px-2 py-1 rounded-md bg-green-100 text-green-700 text-xs font-semibold" aria-label="En stock">✅ {{ p.stock or 'En stock' }}</span>
-          {% else %}
+          {% elif p.en_stock is false %}
             <span class="px-2 py-1 rounded-md bg-red-100 text-red-700 text-xs font-semibold" aria-label="Sin stock">❌ {{ p.stock or 'Sin stock' }}</span>
+          {% else %}
+            <span class="px-2 py-1 rounded-md bg-slate-100 text-slate-600 text-xs font-semibold" aria-label="Disponibilidad a consultar">ℹ️ {{ p.stock or 'Consultar' }}</span>
           {% endif %}
         </div>
         <div class="px-4 pb-3 mt-auto">
