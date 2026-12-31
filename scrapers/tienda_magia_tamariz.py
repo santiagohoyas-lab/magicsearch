@@ -55,9 +55,32 @@ def _buscar_en_sitio_tienda_magia_tamariz(query: str) -> Any:
             img = item.select_one('img')
             imagen = img.get('data-src') or img.get('src') or '' if img else ''
 
-            # Price - in span.price .woocommerce-Price-amount
-            price = item.select_one('.price .woocommerce-Price-amount, .price')
-            precio = price.get_text(strip=True) if price else 'Consultar'
+            # Price - prefer amount element (avoid container that includes "IVA Incluido"/stock text)
+            price_el = (
+                item.select_one('.price ins .woocommerce-Price-amount')
+                or item.select_one('.price ins .amount')
+                or item.select_one('.price > .woocommerce-Price-amount')
+                or item.select_one('.price > .amount')
+                or item.select_one('.price .woocommerce-Price-amount')
+                or item.select_one('.price .amount')
+                or item.select_one('.product-price')
+                or item.select_one('.price')
+            )
+            precio = price_el.get_text(strip=True) if price_el else 'Consultar'
+            # Clean WooCommerce screen-reader duplicated price text
+            if precio and 'El precio original' in precio:
+                ins = item.select_one('.price ins .woocommerce-Price-amount, .price ins .amount')
+                if ins:
+                    precio = ins.get_text(strip=True)
+                else:
+                    m = re.findall(r'\d+[.,]\d{2}\s*€', precio)
+                    if m:
+                        precio = m[-1].strip()
+            # Normalize format: "20,00€" -> "20,00 €"
+            if precio and precio != 'Consultar':
+                m = re.match(r'^(\d+[.,]\d{2})\s*€$', precio)
+                if m:
+                    precio = f"{m.group(1)} €"
 
             # Stock - check for .stock.in-stock or .stock.outofstock
             stock = 'Consultar'

@@ -40,19 +40,67 @@ def _buscar_en_sitio_tienda_trucos_magia(query: str) -> Any:
         resultados = []
 
         for item in productos:
-            a = item.select_one('a.woocommerce-LoopProduct__link, a.woocommerce-loop-product__link, .product-title a, h2 a, h3 a')
-            if not a:
+            # Prefer specific title element to avoid grabbing categories/price from wrapper links
+            title_el = item.select_one(
+                '.woocommerce-loop-product__title, '
+                'h2.woocommerce-loop-product__title, '
+                '.product-title, '
+                'h2 a, h3 a, h2, h3'
+            )
+            link_el = item.select_one('a.woocommerce-LoopProduct-link, a.woocommerce-loop-product__link, h2 a, h3 a, a[href*="/product/"]')
+            if not link_el:
+                link_el = item.select_one('a[href]')
+            if not link_el:
                 continue
-            nombre = a.get_text(strip=True)
-            href = a.get('href', '')
+
+            nombre = ''
+            if title_el:
+                nombre = title_el.get_text(strip=True)
+            if not nombre:
+                nombre = link_el.get_text(strip=True)
+            href = link_el.get('href', '')
             if not nombre or not href:
                 continue
 
             img = item.select_one('img')
             imagen = img.get('data-src') or img.get('src') or '' if img else ''
 
-            price = item.select_one('.price .woocommerce-Price-amount, .price, .product-price')
-            precio = price.get_text(strip=True) if price else 'Consultar'
+            # Prefer sale price (ins) over original (del); avoid screen-reader text
+            price_el = (
+                item.select_one('.price ins .woocommerce-Price-amount')
+                or item.select_one('.price ins .amount')
+                or item.select_one('.price > .woocommerce-Price-amount')
+                or item.select_one('.price > .amount')
+                or item.select_one('.price .woocommerce-Price-amount')
+                or item.select_one('.price .amount')
+                or item.select_one('.product-price')
+                or item.select_one('.price')
+            )
+            precio = price_el.get_text(strip=True) if price_el else 'Consultar'
+            if precio and 'El precio original' in precio:
+                ins = item.select_one('.price ins .woocommerce-Price-amount, .price ins .amount')
+                if ins:
+                    precio = ins.get_text(strip=True)
+                else:
+                    m = re.findall(r'\d+[.,]\d{2}\s*€', precio)
+                    if m:
+                        precio = m[-1].strip()
+            if precio and precio != 'Consultar':
+                m = re.match(r'^(\d+[.,]\d{2})\s*€$', precio)
+                if m:
+                    precio = f"{m.group(1)} €"
+
+            # Defensive cleanup: remove price accidentally concatenated into title
+            if nombre and precio and precio != 'Consultar':
+                nombre_clean = nombre
+                if nombre_clean.endswith(precio):
+                    nombre_clean = nombre_clean[: -len(precio)].strip()
+                precio_compact = precio.replace(' ', '')
+                if nombre_clean.endswith(precio_compact):
+                    nombre_clean = nombre_clean[: -len(precio_compact)].strip()
+                nombre_clean = re.sub(r'(\d+[.,]\d{2}\s*€\s*)+$', '', nombre_clean).strip()
+                if nombre_clean:
+                    nombre = nombre_clean
 
             stock = 'Consultar'
             en_stock = False
