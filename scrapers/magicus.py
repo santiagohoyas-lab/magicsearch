@@ -102,7 +102,7 @@ def _buscar_en_sitio_magicus(query: str) -> Any:
                     nombre = nombre_clean
 
             stock = 'Consultar'
-            en_stock = False
+            en_stock = None
             avail = item.select_one('.stock, .product-availability, .availability')
             if avail:
                 txt = avail.get_text(strip=True).lower()

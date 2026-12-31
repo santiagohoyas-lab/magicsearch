@@ -73,17 +73,17 @@ def _buscar_en_sitio_selecciones_magicas(query: str) -> Any:
                     precio = f"{m.group(1)} €"
 
             stock = 'Consultar'
-            en_stock = False
+            en_stock = None
             avail = item.select_one('.available-now, .unavailable, .product-availability, .availability')
             if avail:
                 txt = avail.get_text(strip=True).lower()
                 classes = ' '.join(avail.get('class', []))
-                if 'available-now' in classes or 'disponible' in txt or 'en stock' in txt:
-                    en_stock = True
-                    stock = 'En stock'
-                elif 'unavailable' in classes or 'agotado' in txt or 'sin stock' in txt:
+                if 'unavailable' in classes or 'agotado' in txt or 'sin stock' in txt or 'no disponible' in txt:
                     en_stock = False
                     stock = 'Agotado'
+                elif 'available-now' in classes or 'disponible' in txt or 'en stock' in txt:
+                    en_stock = True
+                    stock = 'En stock'
 
             resultados.append({
                 'nombre': nombre, 'precio': precio, 'url': href,

@@ -54,16 +54,16 @@ def _buscar_en_sitio_tiendamagia(query: str) -> Any:
             precio = price.get_text(strip=True) if price else 'Consultar'
 
             stock = 'Consultar'
-            en_stock = False
-            avail = item.select_one('.product-availability, .availability')
+            en_stock = None  # desconocido por defecto en listado
+            avail = item.select_one('.product-availability, .availability, #product-availability')
             if avail:
                 txt = avail.get_text(strip=True).lower()
-                if any(x in txt for x in ['disponible', 'en stock', 'inmediata']):
-                    en_stock = True
-                    stock = 'En stock'
-                elif any(x in txt for x in ['agotado', 'sin stock', 'no disponible']):
+                if any(x in txt for x in ['agotado', 'sin stock', 'no disponible']):
                     en_stock = False
                     stock = 'Agotado'
+                elif any(x in txt for x in ['disponible', 'en stock', 'inmediata', 'añadir al carrito', 'add to cart']):
+                    en_stock = True
+                    stock = 'En stock'
 
             resultados.append({
                 'nombre': nombre, 'precio': precio, 'url': href,
@@ -124,8 +124,27 @@ def obtener_detalles(soup: BeautifulSoup, detalles: Dict) -> Dict:
     if price_el:
         detalles['precio_detalle'] = price_el.get_text(strip=True)
 
-    avail = soup.select_one('#product-availability, .product-availability')
+    avail = soup.select_one('#product-availability, .product-availability, .product-quantities span')
     if avail:
-        detalles['disponibilidad'] = avail.get_text(strip=True)
+        txt = avail.get_text(strip=True)
+        txt_clean = re.sub(r'^[^\w\d]+', '', txt).strip()  # quita iconos tipo 
+        detalles['disponibilidad'] = txt_clean or txt
+        low = txt_clean.lower()
+        if 'agotado' in low or 'sin stock' in low or 'no disponible' in low:
+            detalles['stock'] = 'Agotado'
+            detalles['en_stock'] = False
+        elif 'disponible' in low or 'en stock' in low:
+            # "Disponible 3 Artículos" -> En stock
+            detalles['stock'] = 'En stock'
+            detalles['en_stock'] = True
+    # fallback: cantidad en data o texto
+    if 'en_stock' not in detalles:
+        qty = soup.select_one('[data-stock], .product-quantities')
+        if qty:
+            qtxt = qty.get_text(' ', strip=True).lower()
+            m = re.search(r'(\d+)', qtxt)
+            if m and int(m.group(1)) > 0:
+                detalles['stock'] = 'En stock'
+                detalles['en_stock'] = True
 
     return detalles

@@ -99,16 +99,16 @@ def _buscar_en_sitio_as_de_magia(query: str) -> Any:
             precio = price.get_text(strip=True) if price else 'Consultar'
             
             stock = 'Consultar'
-            en_stock = False
+            en_stock = None
             avail = item.select_one('.product-availability, .availability')
             if avail:
                 txt = avail.get_text(strip=True).lower()
-                if any(x in txt for x in ['disponible', 'en stock', 'inmediata']):
-                    en_stock = True
-                    stock = 'En stock'
-                elif any(x in txt for x in ['agotado', 'sin stock', 'no disponible']):
+                if any(x in txt for x in ['agotado', 'sin stock', 'no disponible']):
                     en_stock = False
                     stock = 'Agotado'
+                elif any(x in txt for x in ['disponible', 'en stock', 'inmediata']):
+                    en_stock = True
+                    stock = 'En stock'
             
             resultados.append({
                 'nombre': nombre, 'precio': precio, 'url': href,

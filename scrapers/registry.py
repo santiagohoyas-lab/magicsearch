@@ -436,6 +436,27 @@ def _aplicar_fallbacks_genericos(soup: BeautifulSoup, detalles: Dict, url: str) 
                 detalles['stock'] = val
                 break
 
+    # Inferir en_stock/stock normalizado desde textos de disponibilidad
+    if detalles.get('en_stock') is None:
+        fuente = ' '.join(str(detalles.get(k) or '') for k in ('stock', 'disponibilidad', 'stock_detalle'))
+        fuente_clean = re.sub(r'^[^\w\d]+', '', fuente).strip().lower()
+        if fuente_clean:
+            if any(x in fuente_clean for x in ['agotado', 'sin stock', 'out of stock', 'no disponible', 'preventa', 'pre-order', 'preorder']):
+                detalles['en_stock'] = False
+                if not detalles.get('stock') or detalles.get('stock') == 'Consultar':
+                    detalles['stock'] = 'Agotado'
+            elif any(x in fuente_clean for x in ['disponible', 'en stock', 'in stock', 'hay existencias', 'add to cart', 'añadir al carrito']):
+                detalles['en_stock'] = True
+                # Normalizar etiquetas ruidosas pero conservar si ya es clara
+                stock_val = str(detalles.get('stock') or '').strip()
+                if not stock_val or stock_val.lower() in ('consultar',) or 'disponible' in stock_val.lower():
+                    # Mantener cantidad si viene (ej. "Disponible 3 Artículos")
+                    m = re.search(r'(\d+)', stock_val)
+                    if m and int(m.group(1)) > 0 and 'disponible' in stock_val.lower():
+                        detalles['stock'] = f"En stock ({m.group(1)})"
+                    else:
+                        detalles['stock'] = 'En stock'
+
 
 # ─── Catálogo Magilandia (sincronización en background) ────────────────────────
 

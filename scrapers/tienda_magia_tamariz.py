@@ -84,7 +84,7 @@ def _buscar_en_sitio_tienda_magia_tamariz(query: str) -> Any:
 
             # Stock - check for .stock.in-stock or .stock.outofstock
             stock = 'Consultar'
-            en_stock = False
+            en_stock = None
             avail = item.select_one('.stock, .product-availability')
             if avail:
                 txt = avail.get_text(strip=True).lower()
