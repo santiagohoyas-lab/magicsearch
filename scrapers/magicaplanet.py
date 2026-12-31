@@ -92,14 +92,38 @@ def _buscar_en_sitio_magicaplanet(query: str) -> Any:
 
 # ─── API pública ──────────────────────────────────────────────────────────────
 
+CACHE_FILE = os.path.join(os.path.dirname(__file__), 'magicaplanet_products_cache.json')
+
+
+def _cargar_cache_magicaplanet() -> List[Dict]:
+    if os.path.exists(CACHE_FILE):
+        try:
+            with open(CACHE_FILE, 'r', encoding='utf-8') as f:
+                data = json.load(f)
+            if isinstance(data, list):
+                return data
+        except (OSError, json.JSONDecodeError):
+            pass
+    return []
+
+
 def buscar_productos(query: str) -> List[Dict[str, Any]]:
-    """Busca en MagicaPlanet (no usa caché, búsqueda directa)."""
-    resultados = _buscar_en_sitio_magicaplanet(query)
-    if isinstance(resultados, str):
-        return resultados
+    """Busca en MagicaPlanet.
+
+    La búsqueda del sitio está rota (devuelve catálogo por defecto), así que
+    usamos caché local y filtrado.
+    """
+    catalogo = _cargar_cache_magicaplanet()
+
+    # Fallback: intentar búsqueda en vivo (por si el sitio la arregla) y combinar
+    if not catalogo:
+        resultados = _buscar_en_sitio_magicaplanet(query)
+        if isinstance(resultados, str):
+            return resultados
+        catalogo = resultados
 
     if not query:
-        return resultados
+        return catalogo
 
     # Usar variantes de sinónimos (cross-language) para filtrado
     from .base import _variantes_sinonimo_termino
@@ -107,12 +131,16 @@ def buscar_productos(query: str) -> List[Dict[str, Any]]:
 
     def coincide(item):
         titulo = item.get('nombre', '')
+        autor = item.get('autores', '')
+        es_libro = _es_libro_magicaplanet(item.get('url', '')) or bool(item.get('es_libro'))
+        # Si hay autor conocido en caché, permitir match por autor aunque no esté marcado como libro
+        es_libro_match = es_libro or bool(autor)
         for var in variantes:
-            if _coincide_producto(var, titulo, '', _es_libro_magicaplanet(item.get('url', ''))):
+            if _coincide_producto(var, titulo, autor, es_libro_match):
                 return True
         return False
 
-    return [p for p in resultados if coincide(p)]
+    return [p for p in catalogo if coincide(p)]
 
 
 def obtener_detalles(soup: BeautifulSoup, detalles: Dict) -> Dict:

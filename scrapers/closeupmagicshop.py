@@ -16,6 +16,7 @@ from .base import (
     _normalizar,
     _coincide_producto,
     _extraer_autor_libro,
+    _curl_cffi_get,
 )
 
 
@@ -33,9 +34,15 @@ def _buscar_en_sitio_closeupmagicshop(query: str) -> Any:
     req = urllib.request.Request(url, headers=headers)
 
     try:
-        with urllib.request.urlopen(req, timeout=timeout_tienda('CloseUpMagicShop')) as resp:
-            html = resp.read().decode('utf-8')
-        soup = BeautifulSoup(html, 'html.parser')
+        html_text = None
+        try:
+            with urllib.request.urlopen(req, timeout=timeout_tienda('CloseUpMagicShop')) as resp:
+                html_text = resp.read().decode('utf-8')
+        except Exception:
+            html_text = _curl_cffi_get(url, timeout=timeout_tienda('CloseUpMagicShop'))
+        if not html_text:
+            return "Error CloseUpMagicShop: no se pudo obtener resultados"
+        soup = BeautifulSoup(html_text, 'html.parser')
         # PrestaShop product selectors
         productos = soup.select('.product-miniature, .js-product-miniature, .product-item, article.product')
         resultados = []
