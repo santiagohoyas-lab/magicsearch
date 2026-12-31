@@ -609,6 +609,11 @@ def _titulos_compatibles(tokens_a, formato_a, tit_a, tokens_b, formato_b, tit_b)
         return False
     if not tit_a or not tit_b:
         return False
+    # Fallback: diferencias solo de espacios/puntuación (ej. "josequesoyyo" vs "jose quesoyyo")
+    ca = tit_a.replace(' ', '')
+    cb = tit_b.replace(' ', '')
+    if len(ca) >= 12 and ca == cb:
+        return True
     corto, largo = (tit_a, tit_b) if len(tit_a) <= len(tit_b) else (tit_b, tit_a)
     if not largo.startswith(corto + ' '):
         return False

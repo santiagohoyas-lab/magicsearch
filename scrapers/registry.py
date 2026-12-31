@@ -185,6 +185,18 @@ def buscar_en_tienda(nombre: str, query: str) -> Any:
                         if isinstance(res_alt, list) and res_alt:
                             res = res_alt
                             break
+                # Dedupe por URL (evita productos duplicados en resultados)
+                if res:
+                    seen_urls = set()
+                    deduped = []
+                    for item in res:
+                        u = (item.get('url') or '').strip().rstrip('/')
+                        if u and u in seen_urls:
+                            continue
+                        if u:
+                            seen_urls.add(u)
+                        deduped.append(item)
+                    res = deduped
                 dur = time.monotonic() - inicio
                 _actualizar_estado(nombre, query, res, dur)
                 return res
