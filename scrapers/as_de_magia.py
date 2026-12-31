@@ -71,7 +71,7 @@ def _construir_cache_as_de_magia(cache_file: str) -> List[Dict]:
 def _buscar_en_sitio_as_de_magia(query: str) -> Any:
     """Busca en As de Magia usando su buscador."""
     query_encoded = urllib.parse.quote(query)
-    url = f"https://tienda.asdemagia.com/busqueda?controller=search&s={query_encoded}"
+    url = f"https://tienda.asdemagia.com/buscar?search_query={query_encoded}"
     
     headers = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'}
     req = urllib.request.Request(url, headers=headers)
@@ -124,35 +124,12 @@ def _buscar_en_sitio_as_de_magia(query: str) -> Any:
 
 def buscar_productos(query: str) -> List[Dict[str, Any]]:
     """Busca en As de Magia."""
-    cache_file = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'as_de_magia_products_cache.json')
-    catalogo = None
-    if (os.path.exists(cache_file)
-            and time.time() - os.path.getmtime(cache_file) < 86400):
-        try:
-            with open(cache_file, 'r', encoding='utf-8') as f:
-                catalogo = json.load(f)
-        except (OSError, json.JSONDecodeError):
-            catalogo = None
-    if catalogo is None:
-        catalogo = _construir_cache_as_de_magia(cache_file)
-    catalogo = _enriquecer_autores_catalogo(catalogo, cache_file)
-    
-    if not query:
-        return _buscar_en_sitio_as_de_magia(query)
-    
     resultados_sitio = _buscar_en_sitio_as_de_magia(query)
     if isinstance(resultados_sitio, str):
         return resultados_sitio
-    
-    termino = _normalizar(query)
-    indice_autores = _indice_titulos_autores_as()
-    
-    def coincide(item):
-        titulo = item.get('nombre', '')
-        autor = item.get('autores', '') or indice_autores.get(_normalizar(titulo), '')
-        return _coincide_producto(termino, titulo, autor, item.get('es_libro'))
-    
-    return [p for p in resultados_sitio if coincide(p)] if termino else list(resultados_sitio)
+    # Confiar en el buscador del sitio (el endpoint ya devuelve resultados relevantes;
+    # el filtro local por título pierde coincidencias por autor/descripción).
+    return list(resultados_sitio)
 
 
 def obtener_detalles(soup: BeautifulSoup, detalles: Dict) -> Dict:
