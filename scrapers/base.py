@@ -243,6 +243,28 @@ def _variantes_sinonimo_termino(termino: str) -> List[str]:
         if v in t:
             variantes.append(t.replace(v, k))
     
+    # Variantes morfológicas españolas (raíces, diminutivos, plurales)
+    morfologicas = {
+        'cartomagia': ['magia'],
+        'monedas': ['moneda', 'minimoneda'],
+        'libro': ['librito', 'libros'],
+        'librito': ['libro', 'libros'],
+        'truco': ['trucos', 'trick'],
+        'carta': ['cartas', 'card', 'carte'],
+        'varita': ['varitas', 'wand', 'baguette'],
+        'moneda': ['monedas', 'minimoneda', 'coin'],
+        'espejo': ['espejos', 'mirror', 'miroir'],
+        'mentalismo': ['mentalism', 'mentalisme'],
+        'seda': ['silk', 'soie'],
+        'anillo': ['anillos', 'ring', 'anneau'],
+        'bola': ['bolas', 'ball'],
+        'baraja': ['barajas', 'deck'],
+    }
+    
+    for k, vals in morfologicas.items():
+        if k in t:
+            variantes.extend(vals)
+    
     return list(dict.fromkeys(variantes))  # Únicos, conservando orden
 
 

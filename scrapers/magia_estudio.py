@@ -35,11 +35,13 @@ def _buscar_en_sitio_magia_estudio(query: str) -> Any:
             html = resp.read().decode('utf-8')
         soup = BeautifulSoup(html, 'html.parser')
         # WooCommerce product selectors
-        productos = soup.select('li.product, .product-type-simple, .product-type-variable, article.product')
+        # WooCommerce product selectors - Magia Estudio uses product-col wrappers
+        productos = soup.select('li.product, .product-col.product, .product-type-simple, .product-type-variable, article.product')
         resultados = []
         
         for item in productos:
-            a = item.select_one('a.woocommerce-LoopProduct-link, .product-title a, h2 a, h3 a, a[href*="/product/"]')
+            # Magia Estudio uses .product-loop-title for product links
+            a = item.select_one('a.product-loop-title, a.woocommerce-LoopProduct-link, .product-title a, h2 a, h3 a, a[href*="/product/"]')
             if not a:
                 continue
             nombre = a.get_text(strip=True)

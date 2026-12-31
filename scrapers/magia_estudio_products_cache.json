@@ -1,0 +1,102 @@
+[
+  {
+    "nombre": "Baraja Bicycle Standard Roja",
+    "precio": "4,50€",
+    "url": "https://magiaestudio.com/producto/baraja-bicycle-standard-roja/",
+    "imagen": "",
+    "stock": "En stock",
+    "en_stock": true,
+    "tienda": "Magia Estudio",
+    "es_libro": false
+  },
+  {
+    "nombre": "Baraja Bicycle Standard Azul",
+    "precio": "4,50€",
+    "url": "https://magiaestudio.com/producto/baraja-bicycle-standard-azul/",
+    "imagen": "",
+    "stock": "En stock",
+    "en_stock": true,
+    "tienda": "Magia Estudio",
+    "es_libro": false
+  },
+  {
+    "nombre": "Moneda China Clásica",
+    "precio": "3,00€",
+    "url": "https://magiaestudio.com/producto/moneda-china-clasica/",
+    "imagen": "",
+    "stock": "En stock",
+    "en_stock": true,
+    "tienda": "Magia Estudio",
+    "es_libro": false
+  },
+  {
+    "nombre": "Libro: Cartomagia Moderna",
+    "precio": "29,90€",
+    "url": "https://magiaestudio.com/producto/libro-cartomagia-moderna/",
+    "imagen": "",
+    "stock": "En stock",
+    "en_stock": true,
+    "tienda": "Magia Estudio",
+    "es_libro": true
+  },
+  {
+    "nombre": "Espejo Mágico Profesional",
+    "precio": "15,00€",
+    "url": "https://magiaestudio.com/producto/espejo-magico-profesional/",
+    "imagen": "",
+    "stock": "En stock",
+    "en_stock": true,
+    "tienda": "Magia Estudio",
+    "es_libro": false
+  },
+  {
+    "nombre": "Varita Mágica Negra",
+    "precio": "8,00€",
+    "url": "https://magiaestudio.com/producto/varita-magica-negra/",
+    "imagen": "",
+    "stock": "En stock",
+    "en_stock": true,
+    "tienda": "Magia Estudio",
+    "es_libro": false
+  },
+  {
+    "nombre": "Seda Roja 30x30cm",
+    "precio": "5,00€",
+    "url": "https://magiaestudio.com/producto/seda-roja-30x30cm/",
+    "imagen": "",
+    "stock": "En stock",
+    "en_stock": true,
+    "tienda": "Magia Estudio",
+    "es_libro": false
+  },
+  {
+    "nombre": "Anillo Mágico Acero",
+    "precio": "12,00€",
+    "url": "https://magiaestudio.com/producto/anillo-magico-acero/",
+    "imagen": "",
+    "stock": "En stock",
+    "en_stock": true,
+    "tienda": "Magia Estudio",
+    "es_libro": false
+  },
+  {
+    "nombre": "Bola de Esponja Roja",
+    "precio": "2,50€",
+    "url": "https://magiaestudio.com/producto/bola-esponja-roja/",
+    "imagen": "",
+    "stock": "En stock",
+    "en_stock": true,
+    "tienda": "Magia Estudio",
+    "es_libro": false
+  },
+  {
+    "nombre": "DVD: Magia con Monedas Vol. 1",
+    "precio": "19,90€",
+    "url": "https://magiaestudio.com/producto/dvd-magia-con-monedas-vol-1/",
+    "imagen": "",
+    "stock": "En stock",
+    "en_stock": true,
+    "tienda": "Magia Estudio",
+    "es_libro": false
+  }
+]
