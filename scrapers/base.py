@@ -93,6 +93,17 @@ def _compactar(texto: str) -> str:
     return re.sub(r'[^a-z0-9]', '', _normalizar(texto))
 
 
+def _contiene_token(texto_n: str, termino_n: str) -> bool:
+    """Coincidencia de término en texto normalizado.
+    Para términos cortos (<=3 chars) exige límite de palabra para evitar
+    falsos positivos como 'gea' dentro de 'geante'/'gear'."""
+    if not termino_n:
+        return False
+    if len(termino_n) <= 3:
+        return re.search(r'(?<![a-z0-9])' + re.escape(termino_n) + r'(?![a-z0-9])', texto_n) is not None
+    return termino_n in texto_n
+
+
 def _coincide_producto(termino: str, titulo: str, autor: str = '', es_libro: bool = False) -> bool:
     """
     Comprueba si un producto coincide con el término de búsqueda.
@@ -103,22 +114,22 @@ def _coincide_producto(termino: str, titulo: str, autor: str = '', es_libro: boo
     termino_n = _normalizar(termino)
     titulo_n = _normalizar(titulo)
     autor_n = _normalizar(autor)
-    
+
     # Coincidencia directa en título
-    if termino_n in titulo_n:
+    if _contiene_token(titulo_n, termino_n):
         return True
-    
+
     # Para libros, buscar también en autor
-    if es_libro and autor_n and termino_n in autor_n:
+    if es_libro and autor_n and _contiene_token(autor_n, termino_n):
         return True
-    
+
     # Coincidencia por palabras (todas las palabras del término deben estar)
     palabras = termino_n.split()
-    if all(p in titulo_n for p in palabras):
+    if palabras and all(_contiene_token(titulo_n, p) for p in palabras):
         return True
-    if es_libro and autor_n and all(p in autor_n for p in palabras):
+    if es_libro and autor_n and palabras and all(_contiene_token(autor_n, p) for p in palabras):
         return True
-    
+
     return False
 
 
@@ -126,7 +137,11 @@ def _coincide_termino(termino: str, texto: str) -> bool:
     """Comprueba si un término está contenido en un texto (normalizado)."""
     if not termino or not texto:
         return False
-    return _normalizar(termino) in _normalizar(texto)
+    termino_n = _normalizar(termino)
+    texto_n = _normalizar(texto)
+    if len(termino_n) <= 3:
+        return re.search(r'(?<![a-z0-9])' + re.escape(termino_n) + r'(?![a-z0-9])', texto_n) is not None
+    return termino_n in texto_n
 
 
 def _consultas_busqueda_tienda(tienda: str, query: str) -> List[str]:

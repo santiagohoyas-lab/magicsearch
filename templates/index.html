@@ -599,17 +599,17 @@ function actualizarProgreso() {
     .then(r => r.ok ? r.json() : null)
     .then(p => {
       if (!p) return;
-      const counter = document.getElementById('loading-counter');
-      const bar = document.getElementById('loading-bar');
-      const last = document.getElementById('loading-last');
+      const counters = document.querySelectorAll('#loading-counter');
+      const bars = document.querySelectorAll('#loading-bar');
+      const lasts = document.querySelectorAll('#loading-last');
       if (p.total > 0) {
-        if (counter) counter.textContent = textoProgreso(p);
-        if (bar) bar.style.width = Math.round(100 * p.completadas / p.total) + '%';
-        if (last) last.textContent = p.ultima ? `Última consultada: ${p.ultima}` : 'Consultando tiendas en paralelo...';
+        counters.forEach(el => el.textContent = textoProgreso(p));
+        bars.forEach(el => el.style.width = Math.round(100 * p.completadas / p.total) + '%');
+        lasts.forEach(el => el.textContent = p.ultima ? `Última consultada: ${p.ultima}` : 'Consultando tiendas en paralelo...');
       } else {
-        if (counter) counter.textContent = 'Preparando resultados...';
-        if (bar) bar.style.width = '12%';
-        if (last) last.textContent = '';
+        counters.forEach(el => el.textContent = 'Preparando resultados...');
+        bars.forEach(el => el.style.width = '12%');
+        lasts.forEach(el => el.textContent = '');
       }
       const modal = document.getElementById('progress-modal');
       if (modal && !modal.classList.contains('hidden')) pintarProgresoModal(p);

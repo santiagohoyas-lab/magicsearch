@@ -147,8 +147,14 @@ def _buscar_en_sitio_magos_artesanos(query: str) -> Any:
             
             # Filtrar por término de búsqueda (en nombre, descripción, keywords)
             texto_busqueda = f"{nombre} {descripcion} {keywords}".lower()
-            if termino and termino not in _normalizar(texto_busqueda):
-                continue
+            if termino:
+                texto_norm = _normalizar(texto_busqueda)
+                # Para términos cortos (<=3) exigir límite de palabra (evita "gea" en "geante")
+                if len(termino) <= 3:
+                    if not re.search(r'(?<![a-z0-9])' + re.escape(termino) + r'(?![a-z0-9])', texto_norm):
+                        continue
+                elif termino not in texto_norm:
+                    continue
             
             # Convert to absolute URLs
             href = f"https://www.magosartesanos.com/contents/es/{url_rel}" if not url_rel.startswith('http') else url_rel
